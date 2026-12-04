@@ -164,6 +164,8 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .plan{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px 8px;align-items:center;margin-bottom:10px}
 .plan label{font-size:13px;font-weight:600;color:var(--mut)}
 .plan .sel{margin:0;min-height:38px;font-size:14px}
+.gadd{color:var(--acc);border-color:var(--acc);min-height:40px}
+.gadd svg{width:16px;height:16px}
 .subopts{border-left:2px solid var(--ln);padding-left:10px;margin:2px 0 4px}
 .restcard p{margin:0 0 12px;color:var(--mut);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:4}
@@ -547,7 +549,8 @@ function guideRes(){const ms=matchEx(SH.gq,8,kindOf(SH.q||''));if(SH.id&&!ms.fin
  return ms.length?`<div class="chips" style="justify-content:flex-start;margin:0 0 10px">${ms.map(m=>`<button class="chip" data-a="gPick" data-id="${esc(m.id)}" aria-pressed="${m.id===SH.id}">${esc(EXBY.get(m.id).name)}</button>`).join('')}</div>`:'<p class="mut" style="font-size:13px">No matches. Try a shorter or more common name, like "row" or "curl".</p>'}
 function guideSheet(){
  const x=EXBY.get(SH.id),mine=SH.ctx&&D.guide&&D.guide[key(SH.ctx)]===SH.id;
- let h=`<div class="ph"><h3 class="disp">How to: ${esc(SH.q||'exercise')}</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
+ const addN=x?(SH.ctx||SH.addName||x.name):'';
+ let h=`<div class="ph"><h3 class="disp">How to: ${esc(SH.q||'exercise')}</h3><div class="row" style="gap:8px;flex-wrap:nowrap">${x?`<button class="tbtn gadd" data-a="gAdd" aria-label="Add ${esc(addN)} to ${V.date===today()?'today':esc(nice(V.date))}">${ICON.plus}Add</button>`:''}<button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div></div>
  <label class="lab" for="gq">Matches for</label><input class="inp" id="gq" value="${esc(SH.gq)}" autocomplete="off" style="margin-bottom:8px"><div id="gres">${guideRes()}</div>`;
  if(!x)return h;
  const mus=a=>a.map(i=>MUS[i]).join(', ');
@@ -744,7 +747,7 @@ function addRes(){
  if(!qt&&D.tpl.length)h+=`<h4>Load a template</h4>${tplChips(1)}`;
  if(m.length)h+=`<h4>${qt?'Your exercises':'Your exercises'}</h4><ul class="list">${m.map(l=>`<li class="lrow"><button class="li" data-a="pick" data-n="${esc(l.name)}"><span>${esc(l.name)}</span><small>${esc(short(l.last))}</small></button><button class="ib" data-a="guide" data-n="${esc(l.name)}" aria-label="How to do ${esc(l.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
  else if(qt)h+=`<p class="mut" style="font-size:13px;margin:4px 0 8px">None of your exercises match "${esc(qt)}".</p>`;
- if(sug.length)h+=`<h4>From the exercise library</h4><ul class="list">${sug.map(x=>`<li class="lrow"><button class="li" data-a="pickLib" data-id="${esc(x.id)}" data-n="${esc(x.name)}" data-k="${libKind(x)}"><span>${esc(x.name)}${x.alias&&key(x.tn)!==key(x.name)?`<small class="alt">guide: ${esc(x.tn)}</small>`:''}</span><small>${esc(KINDS[libKind(x)].t)}</small></button><button class="ib" data-a="guideId" data-id="${esc(x.id)}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
+ if(sug.length)h+=`<h4>From the exercise library</h4><ul class="list">${sug.map(x=>`<li class="lrow"><button class="li" data-a="pickLib" data-id="${esc(x.id)}" data-n="${esc(x.name)}" data-k="${libKind(x)}"><span>${esc(x.name)}${x.alias&&key(x.tn)!==key(x.name)?`<small class="alt">guide: ${esc(x.tn)}</small>`:''}</span><small>${esc(KINDS[libKind(x)].t)}</small></button><button class="ib" data-a="guideId" data-id="${esc(x.id)}" data-n="${esc(x.name)}" data-k="${libKind(x)}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
  if(qt&&!exact){const nk=SH.nk||'db';h+=`<h4>Or make your own: ${esc(qt)}</h4><label class="lab" for="nk">Weight type</label><select class="sel" id="nk">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${nk===id?' selected':''}>${x.t}: ${x.e}</option>`).join('')}</select>
   ${nk==='plates'?`<button class="tg" data-a="nside" aria-pressed="${!!SH.side}"><span>Plates each side</span><span></span></button>`:''}${nk==='db'?`<button class="tg" data-a="npair" aria-pressed="${SH.pair!==false}"><span>Pair of dumbbells (× 2)</span><span></span></button>`:''}
   <input class="inp" id="nnote" placeholder="Note (e.g. machine assisted)" value="${esc(SH.note||'')}" style="margin:8px 0 12px"><button class="btn blk" data-a="create">${ICON.plus} Add "${esc(qt)}"</button>`}
@@ -861,8 +864,13 @@ const A={
  guide:b=>{const n=b.dataset.n;openGuide(n,library().some(l=>key(l.name)===key(n))?n:null)},
  guideQ:()=>{const n=(SH.q||'').trim();if(!n){toast('Type an exercise name first');$('#q').focus();return}openGuide(n,library().some(l=>key(l.name)===key(n))?n:null)},
  pickLib:b=>{const x=EXBY.get(b.dataset.id);if(!x)return;const nm=b.dataset.n||x.name,kd=b.dataset.k||libKind(x);D.guide[key(nm)]=x.id;GC.clear();addEx({name:nm,kind:kd,side:kd==='plates'&&/press|squat|sled/i.test(nm),pair:kd==='db'&&!/one[- ]arm|single|alternate|incline row|supported/i.test(nm),note:''})},
- guideId:b=>{const x=EXBY.get(b.dataset.id);if(x)openSheet('guide',{q:x.name,gq:x.name,ctx:null,id:x.id})},
- gPick:b=>{SH.id=b.dataset.id;renderSheet()},
+ guideId:b=>{const x=EXBY.get(b.dataset.id);if(x)openSheet('guide',{q:b.dataset.n||x.name,gq:b.dataset.n||x.name,ctx:null,id:x.id,addName:b.dataset.n||null,addKind:b.dataset.k||null})},
+ gAdd:()=>{const x=EXBY.get(SH.id);if(!x)return;const nm=SH.ctx||SH.addName||x.name,s=sess(V.date);
+  if(s&&s.ex.some(e=>key(e.name)===key(nm))){toast(`${nm} is already on ${V.date===today()?'today':nice(V.date)}`);return}
+  const l=library().find(e=>key(e.name)===key(nm)),kd=l?l.kind:(SH.addKind||libKind(x));
+  if(!D.guide[key(nm)]){D.guide[key(nm)]=x.id;GC.clear()}
+  addEx(l||{name:nm,kind:kd,side:kd==='plates'&&/press|squat|sled/i.test(nm),pair:kd==='db'&&!/one[- ]arm|single|alternate|incline row|supported/i.test(nm),note:''})},
+ gPick:b=>{SH.id=b.dataset.id;if(!SH.ctx){SH.addName=null;SH.addKind=null}renderSheet()},
  gUse:()=>{D.guide[key(SH.ctx)]=SH.id;GC.clear();save();renderSheet();toast(`Guide linked to ${SH.ctx}`)},
  pm:b=>{V.pm=b.dataset.m;render()},
  clearDay:()=>{const s=sess(V.date);if(s&&s.ex.length)openSheet('clear',{date:V.date})},
