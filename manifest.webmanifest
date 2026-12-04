@@ -1,6 +1,6 @@
 {
-  "name": "Gymsheet",
-  "short_name": "Gymsheet",
+  "name": "GymSheets",
+  "short_name": "GymSheets",
   "description": "Offline gym workout log",
   "start_url": "./",
   "scope": "./",

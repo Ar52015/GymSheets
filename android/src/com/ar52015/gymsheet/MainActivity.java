@@ -1,4 +1,4 @@
-// Gymsheet Android wrapper. SPDX-License-Identifier: GPL-3.0-or-later
+// GymSheets Android wrapper. SPDX-License-Identifier: GPL-3.0-or-later
 package com.ar52015.gymsheet;
 
 import android.app.Activity;
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void copy(String text) {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Gymsheet", text));
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("GymSheets", text));
         }
     }
 }

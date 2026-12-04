@@ -6,7 +6,7 @@ Google Drive sync is optional. Without it, workouts are saved only on the phone.
 Upload this folder to GitHub Pages or Netlify. You need an https link, for example `https://yourname.github.io/gymsheet/`.
 
 ## 2. Get a Google client ID (only needed for Drive sync)
-1. Go to https://console.cloud.google.com and create a project, for example "Gymsheet".
+1. Go to https://console.cloud.google.com and create a project, for example "GymSheets".
 2. Go to **APIs & Services → Library**, search for **Google Drive API**, and click **Enable**.
 3. Go to **APIs & Services → OAuth consent screen** (or **Google Auth Platform**). Choose **External** and fill in the app name and your email. Under **Audience → Test users**, add your own Gmail address.
 4. Go to **Credentials → Create credentials → OAuth client ID → Web application**.
