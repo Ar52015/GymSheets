@@ -161,6 +161,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .day.rday i{background:transparent;border:1.5px solid var(--mut);width:7px;height:7px}
 .restcard{border:1px dashed var(--ln);border-radius:10px;padding:16px 12px;text-align:center;background:var(--sf)}
 .restcard h3{margin:0 0 4px;font-size:16px}
+.subopts{border-left:2px solid var(--ln);padding-left:10px;margin:2px 0 4px}
 .restcard p{margin:0 0 12px;color:var(--mut);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:4}
 .tabs button{display:grid;justify-items:center;gap:1px;padding:7px 0 8px;font-size:11px;color:var(--mut);border-top:2px solid transparent;margin-top:-1px}
@@ -314,6 +315,24 @@ function seed(){
    ex('Ab crunch machine','plates',{},[pl(15,'machine',[5]),pl(15,'machine',[5]),pl(15,'machine',[5,2.5])])]}
  ]};
 }
+function sanitize(j){
+ if(!j||typeof j!=='object'||!Array.isArray(j.sessions))return null;
+ const K=Object.keys(KINDS),okId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(v)?v:uid(),isD=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+ const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{},str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+ const cw=pw=>{pw=obj(pw);const w={};if('kg'in pw)w.kg=pw.kg==null||pw.kg===''||!isFinite(+pw.kg)?null:Math.max(0,+pw.kg);if('p'in pw)w.p=Math.max(0,parseInt(pw.p)||0);if(pw.mini)w.mini=true;if('base'in pw)w.base=pw.base==='machine'?'machine':'rod';if(Array.isArray(pw.pl))w.pl=pw.pl.map(Number).filter(v=>isFinite(v)&&v>0);return w};
+ const cx=e=>({name:str(e.name,80).trim(),kind:K.includes(e.kind)?e.kind:'kg',side:!!e.side,pair:!!e.pair,note:str(e.note,200)});
+ const sessions=[];
+ for(const s of j.sessions){if(!s||!isD(s.date)||!Array.isArray(s.ex))continue;const ex=[];
+  for(const e of s.ex){if(!e||typeof e.name!=='string'||!e.name.trim())continue;const sets=[];
+   for(const x of Array.isArray(e.sets)?e.sets:[]){const parts=(Array.isArray(x&&x.parts)?x.parts:[]).filter(p=>p&&typeof p==='object').map(p=>{const o={r:Math.max(1,parseInt(p.r)||1),w:cw(p.w)};const n=str(p.n,200).trim();if(n)o.n=n;return o});if(parts.length)sets.push({id:okId(x.id),parts})}
+   ex.push({id:okId(e.id),...cx(e),sets,...(e.tgt?{tgt:1}:{})})}
+  if(ex.length)sessions.push({date:s.date,u:+s.u||0,ex})}
+ const nums=o=>Object.fromEntries(Object.entries(obj(o)).filter(([k,v])=>typeof v==='number'&&isFinite(v)));
+ const dmap=o=>Object.fromEntries(Object.entries(nums(o)).filter(([k])=>isD(k)));
+ const tpl=(Array.isArray(j.tpl)?j.tpl:[]).filter(t=>t&&typeof t.name==='string'&&t.name.trim()&&Array.isArray(t.ex)).map(t=>({id:okId(t.id),name:str(t.name,60).trim(),targets:!!t.targets,u:+t.u||0,ex:t.ex.filter(x=>x&&typeof x.name==='string'&&x.name.trim()).map(cx)}));
+ const guide=Object.fromEntries(Object.entries(obj(j.guide)).filter(([k,v])=>typeof v==='string'&&/^[A-Za-z0-9_()',.-]{1,80}$/.test(v)));
+ return{v:1,sessions,del:dmap(j.del),rest:dmap(j.rest),tpl,tdel:nums(j.tdel),guide};
+}
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.sessions))return j}catch(e){}return seed()}
 let D=load();
 function norm(d){d.del=d.del||{};d.rest=d.rest||{};d.guide=d.guide||{};d.tpl=d.tpl||[];d.tdel=d.tdel||{};for(const s of d.sessions)s.u=s.u||0;for(const t of d.tpl)t.u=t.u||0;return d}
@@ -328,7 +347,7 @@ function save(){
  for(const s of D.sessions){if(!s.ex.length)continue;live.add(s.date);const j=JSON.stringify(s.ex);if(H.get(s.date)!==j){s.u=now;delete D.del[s.date];ch=true}}
  for(const d of H.keys())if(!live.has(d)){D.del[d]=now;ch=true}
  if(JSON.stringify([D.tpl,D.guide,D.rest])!==HT)ch=true;
- persist();snapH();if(ch)changed();
+ ver++;persist();snapH();if(ch)changed();
 }
 persist();snapH();
 try{navigator.storage?.persist?.()}catch(e){}
@@ -395,23 +414,26 @@ async function api(url,opt={}){
 async function sync(interactive,retry){
  if(syncing||!cid()||(!C.on&&!interactive))return;
  if(!navigator.onLine){if(interactive)toast('Offline. Your workouts are safe on this phone and will sync later.');setSync();return}
- syncing=true;setSync();
+ syncing=true;setSync();let edited=false;
  try{
   if(!await getToken(interactive)){syncing=false;setSync();return}
+  const before=JSON.stringify(D);
   const q=encodeURIComponent(`name='${FILE}' and trashed=false`);
   const files=(await(await api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&orderBy=modifiedTime%20desc&fields=files(id)`)).json()).files||[];
   let id=files[0]&&files[0].id,remote=null;
-  if(id){try{remote=await(await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json()}catch(e){if(e.auth)throw e}}
-  const merged=remote&&Array.isArray(remote.sessions)?merge(norm(D),norm(remote)):norm(D);
+  if(id){try{remote=sanitize(await(await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json())}catch(e){if(e.auth)throw e}}
+  const merged=remote?merge(norm(D),norm(remote)):norm(D);
   const body=JSON.stringify(merged);
   if(!remote||body!==JSON.stringify(remote)){
    if(id)await api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
    else{const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:FILE,mimeType:'application/json'})],{type:'application/json'}));fd.append('file',new Blob([body],{type:'application/json'}));await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd})}
   }
-  if(body!==JSON.stringify(D)){D=merged;persist();snapH();render()}
-  const first=!C.on;C.on=1;C.last=Date.now();C.dirty=0;saveC();if(first)toast('Google Drive connected');else if(interactive)toast('Synced with Google Drive');
+  const nowD=JSON.stringify(D);
+  if(nowD!==before){edited=true;D=merge(norm(D),merged);ver++;persist();snapH();render()}
+  else if(body!==nowD){D=merged;ver++;persist();snapH();render()}
+  const first=!C.on;C.on=1;C.last=Date.now();C.dirty=edited?1:0;saveC();if(first)toast('Google Drive connected');else if(interactive)toast('Synced with Google Drive');
  }catch(e){if(e.auth&&interactive&&!retry){syncing=false;return sync(true,true)}if(interactive||!e.auth)toast(e.message)}
- syncing=false;setSync();if(V.tab==='hist')render();
+ syncing=false;setSync();if(V.tab==='hist')render();if(edited)setTimeout(()=>sync(false),800);
 }
 function changed(){if(!C.on)return;C.dirty=1;saveC();setSync();clearTimeout(syncT);syncT=setTimeout(()=>{if(tokOk())sync(false)},2500)}
 function ago(t){if(!t)return'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`}
@@ -430,12 +452,14 @@ function driveCard(){
 }
 
 /* ---------- ui state ---------- */
-let V={tab:'log',date:today(),prog:null};
-let undoSnap=null,toastT=null;
+let V={tab:'log',date:today(),autoDate:today(),prog:null};
+function rollDate(){const t=today();if(V.autoDate!==t){if(V.date===V.autoDate){V.date=t;if(!SH)render()}V.autoDate=t}}
+setInterval(rollDate,60000);
+let undoSnap=null,undoVer=-1,ver=0,toastT=null;
 let restEnd=null,restTimer=null,restDone=false,actx=null;
 
 function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button data-a="undo">Undo</button>':'');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?6000:2500)}
-function snap(){undoSnap=JSON.stringify(D)}
+function snap(){undoSnap=JSON.stringify(D);undoVer=ver+1}
 
 function render(){
  for(const b of document.querySelectorAll('#tabs button'))b.dataset.v===V.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
@@ -444,7 +468,7 @@ function render(){
  const v=$('#view');
  v.innerHTML=V.tab==='log'?logView():V.tab==='hist'?histView():progView();
  if(V.tab==='prog')drawChart();
- if(V.tab==='hist'&&navigator.onLine&&!AND)gis().catch(()=>{});
+ if(V.tab==='hist'&&navigator.onLine&&!AND&&cid())gis().catch(()=>{});
 }
 const isRest=d=>!!(D.rest&&D.rest[d]>0)&&!(sess(d)&&sess(d).ex.length);
 function renderWeek(){
@@ -461,7 +485,7 @@ function logView(){
  let h=`<div class="dateline"><h2 class="disp">${t?'Today':esc(nice(V.date))}</h2><span class="mut">${t?esc(nice(V.date)):''}</span></div>`;
  if(!s||!s.ex.length){
   const lib=library(),recent=D.sessions.filter(x=>x.date!==V.date).slice(-4).reverse();
-  if(isRest(V.date))return h+`<div class="restcard"><h3 class="disp">Rest day</h3><p>Recovery counts too. Rest days don't break your day streak.</p><div class="row" style="justify-content:center"><button class="btn" data-a="unrestDay">Not a rest day</button><button class="btn" data-a="addEx">${ICON.plus} Log a workout</button></div></div>`;
+  if(isRest(V.date))return h+`<div class="restcard"><h3 class="disp">Rest day</h3><p>Recovery counts too. Up to 2 rest days in a row keep your day streak going; a 3rd ends it.</p><div class="row" style="justify-content:center"><button class="btn" data-a="unrestDay">Not a rest day</button><button class="btn" data-a="addEx">${ICON.plus} Log a workout</button></div></div>`;
   h+=`<div class="empty"><h3 class="disp">${t?'Ready when you are':'Nothing logged'}</h3><p>${D.tpl.length?'Start from a template, add an exercise, or repeat a past workout.':'Add your first exercise, or repeat a past workout\'s exercises.'}</p>
   ${tplChips()}
   <button class="btn ${D.tpl.length?'':'pri '}blk" data-a="addEx">${ICON.plus} Add exercise</button>
@@ -543,7 +567,7 @@ function prSet(){const best=new Map(),ids=new Set();for(const s of D.sessions){c
   for(const t of seen.values())ids.add(t.x.id);
   for(const e of s.ex){const t=topOf(e);if(!t)continue;const k=key(e.name),prev=best.get(k);if(!prev||better(t,prev))best.set(k,{m:t.m,r:t.r})}}
  return ids}
-function checkPR(e,id){if(prSet().has(id)){const x=e.sets.find(s=>s.id===id);toast(`New PR: ${e.name}, ${setPlain(e,x)}`)}}
+function checkPR(e,id){if(C.alerts===false||C.prAlert===false)return;if(prSet().has(id)){const x=e.sets.find(s=>s.id===id);toast(`New PR: ${e.name}, ${setPlain(e,x)}`)}}
 const monday=s=>{const d=pd(s);return addDays(s,-((d.getDay()+6)%7))};
 const inRange=(a,b)=>D.sessions.filter(s=>s.date>=a&&s.date<b);
 const nSets=a=>a.reduce((n,s)=>n+s.ex.reduce((m,e)=>m+e.sets.length,0),0);
@@ -563,7 +587,7 @@ function consCard(){
  const t=today(),ws=monday(t),has=new Set(D.sessions.map(s=>s.date));
  const wk=[];for(let i=11;i>=0;i--){const a=addDays(ws,-7*i);wk.push({a,n:inRange(a,addDays(a,7)).length})}
  const mx=Math.max(1,...wk.map(w=>w.n));
- let ds=0,d=has.has(t)||isRest(t)?t:addDays(t,-1);while(has.has(d)||isRest(d)){if(has.has(d))ds++;d=addDays(d,-1)}
+ let ds=0,run=0,d=has.has(t)||isRest(t)?t:addDays(t,-1);while(has.has(d)||isRest(d)){if(has.has(d)){ds++;run=0}else if(++run>2){ds=0;break}d=addDays(d,-1)}
  let wsN=0,w=inRange(ws,addDays(ws,7)).length?ws:addDays(ws,-7);while(inRange(w,addDays(w,7)).length){wsN++;w=addDays(w,-7)}
  const mon=D.sessions.filter(s=>s.date.slice(0,7)===t.slice(0,7)).length;
  return`<section class="card"><h3>Consistency</h3><div class="kv">
@@ -756,10 +780,15 @@ function settingsSheet(){
  <label class="lab">Base time</label>
  <div class="step" style="margin-bottom:8px"><button data-a="setBase" data-n="-15" aria-label="15 seconds less">−</button><input value="${mmss(b)}" readonly aria-label="Base rest time"><button data-a="setBase" data-n="15" aria-label="15 seconds more">+</button></div>
  <div class="chips" style="justify-content:flex-start;margin:0 0 10px">${[60,90,120,150,180,240].map(v=>`<button class="chip" data-a="setPreset" data-v="${v}" aria-pressed="${b===v}">${mmss(v)}</button>`).join('')}</div>
- <button class="tg" data-a="setVib" aria-pressed="${C.restVib!==false}"><span>Vibrate when time's up</span><span></span></button>
- <button class="tg" data-a="setSnd" aria-pressed="${C.restSnd!==false}"><span>Beep when time's up</span><span></span></button>
- <button class="btn blk" data-a="testAlert" style="margin-top:6px">Test the alert</button>
- <p class="cred">The alert plays while Gymsheet is open. If the screen is off, it plays as soon as you come back.</p>`;
+ <h4>Alerts</h4>
+ <button class="tg" data-a="setOpt" data-k="alerts" aria-pressed="${C.alerts!==false}"><span><b>Alerts</b> (turns all of them on or off)</span><span></span></button>
+ ${C.alerts===false?'<p class="mut" style="font-size:13px;margin:2px 0 0">All alerts are off. The timer still counts down silently, and PR badges still show on your sets.</p>':`<div class="subopts">
+ <button class="tg" data-a="setOpt" data-k="restAlert" aria-pressed="${C.restAlert!==false}"><span>Rest timer: alert when time's up</span><span></span></button>
+ ${C.restAlert===false?'':`<button class="tg" data-a="setVib" aria-pressed="${C.restVib!==false}"><span>Vibrate</span><span></span></button>
+ <button class="tg" data-a="setSnd" aria-pressed="${C.restSnd!==false}"><span>Beep</span><span></span></button>
+ <button class="btn blk" data-a="testAlert" style="margin:4px 0 6px">Test the alert</button>`}
+ <button class="tg" data-a="setOpt" data-k="prAlert" aria-pressed="${C.prAlert!==false}"><span>"New PR" pop-up when you beat a best</span><span></span></button></div>`}
+ <p class="cred">The rest alert plays while Gymsheet is open. If the screen is off, it plays as soon as you come back.</p>`;
 }
 function impSheet(){return`<div class="ph"><h3 class="disp">Import backup?</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div><p>This file has <b>${SH.data.sessions.length}</b> workouts. Importing replaces what's on this phone now (${D.sessions.length} workouts).</p><div class="row"><button class="btn pri" data-a="impGo">Replace</button><button class="btn" data-a="impMerge">Merge</button></div>`}
 
@@ -767,7 +796,7 @@ function impSheet(){return`<div class="ph"><h3 class="disp">Import backup?</h3><
 const P=b=>SH.parts[+b.dataset.i];
 const A={
  tab:b=>{V.tab=b.dataset.v;render();scrollTo(0,0)},
- today:()=>{V.date=today();render()},
+ today:()=>{V.date=today();V.autoDate=V.date;render()},
  day:b=>{V.date=b.dataset.d;render()},
  wk:b=>{V.date=addDays(V.date,+b.dataset.n);render()},
  open:b=>{V.date=b.dataset.d;V.tab='log';render();scrollTo(0,0)},
@@ -824,13 +853,20 @@ const A={
  tDel:()=>{if(!SH.confirm){SH.t.name=$('#tname').value;SH.confirm=1;renderSheet();return}snap();D.tpl=D.tpl.filter(x=>x.id!==SH.t.id);D.tdel[SH.t.id]=Date.now();save();closeSheet();render();toast('Template deleted',1)},
  ghostOk:b=>{const[,e]=findEx(b.dataset.id);const[,le]=lastTime(e.name,V.date);const x=le&&le.sets[e.sets.length];if(!x)return;const nid=uid();e.sets.push({id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w}))});/* REST TIMER: startRest(); */save();render();checkPR(e,nid)},
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);save();closeSheet();render();toast('Exercise deleted',1)},
- undo:()=>{if(!undoSnap)return;D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
+ undo:()=>{if(!undoSnap)return;if(ver!==undoVer){undoSnap=null;$('#toast').hidden=true;toast("Can't undo after other changes");return}D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
  copy:b=>copyText(sessText(sess(b.dataset.d))),
  export:()=>{if(AND){AND.saveBackup(JSON.stringify(D,null,1),`gymsheet-backup-${today()}.json`);return}const blob=new Blob([JSON.stringify(D,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`gymsheet-backup-${today()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Backup saved to Downloads')},
  import:()=>$('#file').click(),
- impGo:()=>{snap();D=norm(SH.data);save();closeSheet();render();toast('Backup imported',1)},
- impMerge:()=>{snap();const have=new Set();for(const s of D.sessions)for(const e of s.ex)have.add(e.id);
-  for(const s of SH.data.sessions){const t=sess(s.date,1);for(const e of s.ex)if(!have.has(e.id))t.ex.push(e)}save();closeSheet();render();toast('Backup merged',1)},
+ impGo:()=>{snap();const now=Date.now();D=norm(SH.data);for(const x of D.sessions)x.u=now;for(const t of D.tpl)t.u=now;D.del={};D.tdel={};save();closeSheet();render();toast('Backup imported',1)},
+ impMerge:()=>{snap();const src=SH.data,ids=new Set();for(const s of D.sessions)for(const e of s.ex){ids.add(e.id);for(const x of e.sets)ids.add(x.id)}
+  const sig=x=>JSON.stringify(x.parts);
+  for(const s of src.sessions){const t=sess(s.date,1);
+   for(const e of s.ex){if(ids.has(e.id))continue;const m=t.ex.find(x=>key(x.name)===key(e.name));
+    if(!m){t.ex.push(e);continue}const have=new Set(m.sets.map(sig));for(const x of e.sets)if(!ids.has(x.id)&&!have.has(sig(x))){m.sets.push(x);have.add(sig(x))}}}
+  for(const tp of src.tpl)if(!D.tpl.some(x=>x.id===tp.id||key(x.name)===key(tp.name)))D.tpl.push(tp);
+  for(const[k,v]of Object.entries(src.rest))if(!(k in D.rest)||Math.abs(v)>Math.abs(D.rest[k]))D.rest[k]=v;
+  for(const[k,v]of Object.entries(src.guide))if(!D.guide[k])D.guide[k]=v;
+  save();closeSheet();render();toast('Backup merged',1)},
  restGo:()=>startRest(),
  restAdj:b=>{if(!restEnd)return;restEnd+=(+b.dataset.n)*1000;if(restEnd>Date.now())restDone=false;tick()},
  settings:()=>openSheet('settings',{}),
@@ -838,6 +874,7 @@ const A={
  setPreset:b=>{C.restBase=+b.dataset.v;saveC();setRestBtn();renderSheet()},
  setVib:()=>{C.restVib=C.restVib===false;saveC();renderSheet()},
  setSnd:()=>{C.restSnd=C.restSnd===false;saveC();renderSheet()},
+ setOpt:b=>{const k=b.dataset.k;C[k]=C[k]===false;saveC();renderSheet()},
  testAlert:()=>{try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}alertRest()},
  restDay:()=>{D.rest[V.date]=Date.now();save();render();toast('Marked as rest day')},
  unrestDay:()=>{D.rest[V.date]=-Date.now();save();render();toast('Rest day removed')},
@@ -853,7 +890,7 @@ const restBase=()=>Math.max(15,+C.restBase||90);
 const mmss=t=>{t=Math.max(0,Math.round(t));return`${Math.floor(t/60)}:${pad(t%60)}`};
 function startRest(){restEnd=Date.now()+restBase()*1000;restDone=false;try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}$('#rest').hidden=false;tick();clearInterval(restTimer);restTimer=setInterval(tick,250)}
 function stopRest(){restEnd=null;restDone=false;clearInterval(restTimer);$('#rest').hidden=true;$('#rest').classList.remove('over');setRestBtn()}
-function alertRest(){if(C.restVib!==false){try{navigator.vibrate&&navigator.vibrate([250,120,250,120,400])}catch(e){}}
+function alertRest(){if(C.alerts===false||C.restAlert===false)return;if(C.restVib!==false){try{navigator.vibrate&&navigator.vibrate([250,120,250,120,400])}catch(e){}}
  if(C.restSnd!==false&&actx){try{const t0=actx.currentTime;[0,.28,.56].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1175:880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.25,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.22);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.25)})}catch(e){}}}
 function tick(){if(!restEnd)return;const left=(restEnd-Date.now())/1000,bar=$('#rest');
  if(left>0){$('#restL').textContent='Rest';$('#restT').textContent=mmss(left);bar.classList.remove('over')}
@@ -868,15 +905,15 @@ document.addEventListener('input',ev=>{const t=ev.target;
  if(t.id==='nnote'){SH.note=t.value;return}
  if(t.id==='gq'){SH.gq=t.value;$('#gres').innerHTML=guideRes();return}
  if(t.dataset.f&&SH?.parts){const p=SH.parts[+t.dataset.i];const f=t.dataset.f;
-  if(f==='r')p.r=t.value;else if(f==='n')p.n=t.value;else if(f==='p')p.w.p=Math.max(0,parseInt(t.value)||0);else if(f==='kg')p.w.kg=t.value===''?null:parseFloat(t.value);
+  if(f==='r')p.r=t.value;else if(f==='n')p.n=t.value;else if(f==='p')p.w.p=Math.max(0,parseInt(t.value)||0);else if(f==='kg'){const v=t.value.replace(',','.').trim();p.w.kg=v===''||!isFinite(+v)?null:Math.max(0,+v)}
   if(f!=='n'&&f!=='r'){const[,e]=findEx(SH.exId);if(+t.dataset.i===0){$('#panel .fig').innerHTML=plateFig(e,SH.parts[0].w);$('#panel .cap').textContent=capTxt(e,SH.parts[0].w)}}}});
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id==='progSel'){V.prog=t.value;render()}
  if(t.id==='nk'){SH.nk=t.value;$('#addRes').innerHTML=addRes()}
  if(t.id==='mk'){t.dataset.k=t.value;A.mk(t)}
- if(t.id==='file'&&t.files[0]){t.files[0].text().then(x=>{let j;try{j=JSON.parse(x)}catch(e){}if(!j||!Array.isArray(j.sessions)){toast('That file is not a Gymsheet backup');return}openSheet('imp',{data:j})});t.value=''}});
+ if(t.id==='file'&&t.files[0]){t.files[0].text().then(x=>{let j;try{j=JSON.parse(x)}catch(e){}j=sanitize(j);if(!j){toast('That file is not a Gymsheet backup');return}openSheet('imp',{data:j})});t.value=''}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='q'){const n=SH.q.trim();if(!n)return;const lib=library(),l=lib.find(x=>key(x.name)===key(n))||lib.map(x=>({x,sc:fz(n,x.name)})).filter(o=>o.sc>0).sort((a,b)=>b.sc-a.sc).map(o=>o.x)[0];l?addEx(l):A.create()}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();setSync();if(C.on&&C.dirty&&tokOk()&&navigator.onLine)sync(false)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDate();tick();setSync();if(C.on&&C.dirty&&tokOk()&&navigator.onLine)sync(false)}});
 
 window.gsToast=m=>toast(String(m));
 setRestBtn();
