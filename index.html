@@ -57,7 +57,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 </style>
 <div class="wrap">
 <header>
-  <div class="top"><h1>Gymsheet</h1><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="pill" data-a="today" id="todayBtn" hidden>Today</button><button class="pill sync" data-a="syncNow" id="syncBtn" hidden></button></div></div>
+  <div class="top"><h1>Gymsheet</h1><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="pill" data-a="today" id="todayBtn" hidden>Today</button><button class="pill sync" data-a="syncNow" id="syncBtn" hidden></button><button class="tbtn" data-a="restGo" id="restBtn" aria-label="Start rest timer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5M12 2.5V6"/></svg><span id="restBtnT">1:30</span></button><button class="gear" data-a="settings" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>
   <nav class="week" id="week" aria-label="Week"></nav>
 </header>
 
@@ -152,6 +152,16 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .rest{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;border:1px solid var(--ln);border-radius:7px;background:var(--sf);color:var(--ink);z-index:5;font-size:13px}
 .rest b{font-size:18px;font-weight:600;min-width:3em;font-variant-numeric:tabular-nums}
 .rest button{min-height:32px;padding:0 10px;border:1px solid var(--ln);border-radius:7px;background:var(--bg);font-size:13px}
+.rest #restL{color:var(--mut);white-space:nowrap}
+.rest.over{border-color:var(--acc);background:var(--accs)}
+.rest.over #restL,.rest.over b{color:var(--acc)}
+.tbtn{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 9px;border:1px solid var(--ln);border-radius:7px;background:var(--sf);font-size:13px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.tbtn.on{border-color:var(--acc);color:var(--acc)}
+.gear{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--ln);border-radius:7px;background:var(--sf);color:var(--mut)}
+.day.rday i{background:transparent;border:1.5px solid var(--mut);width:7px;height:7px}
+.restcard{border:1px dashed var(--ln);border-radius:10px;padding:16px 12px;text-align:center;background:var(--sf)}
+.restcard h3{margin:0 0 4px;font-size:16px}
+.restcard p{margin:0 0 12px;color:var(--mut);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:4}
 .tabs button{display:grid;justify-items:center;gap:1px;padding:7px 0 8px;font-size:11px;color:var(--mut);border-top:2px solid transparent;margin-top:-1px}
 .tabs button[aria-current=page]{color:var(--ink);border-top-color:var(--acc)}
@@ -159,7 +169,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .toast{position:fixed;left:50%;bottom:calc(132px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sf2);color:var(--ink);border:1px solid var(--ln);padding:8px 6px 8px 12px;border-radius:7px;display:flex;gap:10px;align-items:center;font-size:13px;z-index:30;max-width:calc(100% - 24px)}
 .toast button{color:var(--acc);font-weight:600;padding:4px 8px}
 </style>
-<div class="rest" id="rest" hidden><span>Rest</span><b id="restT">0:00</b><button data-a="restReset">Reset</button><button data-a="restStop" aria-label="Stop timer">✕</button></div>
+<div class="rest" id="rest" hidden><span id="restL">Rest</span><b id="restT">1:30</b><button data-a="restAdj" data-n="-15" aria-label="15 seconds less">−15</button><button data-a="restAdj" data-n="15" aria-label="15 seconds more">+15</button><button data-a="restStop" aria-label="Stop timer">✕</button></div>
 <nav class="tabs" id="tabs">
   <button data-a="tab" data-v="log"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h2M19 12h2M6 8v8M18 8v8M9 6v12M15 6v12M9 12h6"/></svg>Log</button>
   <button data-a="tab" data-v="hist"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>History</button>
@@ -306,18 +316,18 @@ function seed(){
 }
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.sessions))return j}catch(e){}return seed()}
 let D=load();
-function norm(d){d.del=d.del||{};d.guide=d.guide||{};d.tpl=d.tpl||[];d.tdel=d.tdel||{};for(const s of d.sessions)s.u=s.u||0;for(const t of d.tpl)t.u=t.u||0;return d}
+function norm(d){d.del=d.del||{};d.rest=d.rest||{};d.guide=d.guide||{};d.tpl=d.tpl||[];d.tdel=d.tdel||{};for(const s of d.sessions)s.u=s.u||0;for(const t of d.tpl)t.u=t.u||0;return d}
 norm(D);
 let H=new Map();
 let HT='';
-function snapH(){H=new Map(D.sessions.filter(s=>s.ex.length).map(s=>[s.date,JSON.stringify(s.ex)]));HT=JSON.stringify([D.tpl||[],D.guide||{}])}
+function snapH(){H=new Map(D.sessions.filter(s=>s.ex.length).map(s=>[s.date,JSON.stringify(s.ex)]));HT=JSON.stringify([D.tpl||[],D.guide||{},D.rest||{}])}
 function persist(){D.sessions=D.sessions.filter(s=>s.ex.length);D.sessions.sort((a,b)=>a.date<b.date?-1:1);try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('Could not save on this phone')}}
 function save(){
  norm(D);const now=Date.now();let ch=false;
  const live=new Set();
  for(const s of D.sessions){if(!s.ex.length)continue;live.add(s.date);const j=JSON.stringify(s.ex);if(H.get(s.date)!==j){s.u=now;delete D.del[s.date];ch=true}}
  for(const d of H.keys())if(!live.has(d)){D.del[d]=now;ch=true}
- if(JSON.stringify([D.tpl,D.guide])!==HT)ch=true;
+ if(JSON.stringify([D.tpl,D.guide,D.rest])!==HT)ch=true;
  persist();snapH();if(ch)changed();
 }
 persist();snapH();
@@ -364,7 +374,7 @@ function merge(a,b){
  const tdel={...(a.tdel||{})};for(const[k,v]of Object.entries(b.tdel||{}))tdel[k]=Math.max(tdel[k]||0,v);
  const tm=new Map();for(const t of[...(a.tpl||[]),...(b.tpl||[])]){const o=tm.get(t.id);if(!o||(t.u||0)>(o.u||0))tm.set(t.id,t)}
  const tpl=[...tm.values()].filter(t=>!(tdel[t.id]>=(t.u||0))).sort((x,y)=>x.name.localeCompare(y.name));
- return{v:1,sessions,del,tpl,tdel,guide:{...(b.guide||{}),...(a.guide||{})}};
+ return{v:1,sessions,del,tpl,tdel,guide:{...(b.guide||{}),...(a.guide||{})},rest:(()=>{const o={...(a.rest||{})};for(const[k,v]of Object.entries(b.rest||{}))if(!(k in o)||Math.abs(v)>Math.abs(o[k]))o[k]=v;return o})()};
 }
 function gis(){return gisP||(gisP=new Promise((res,rej)=>{if(window.google?.accounts?.oauth2)return res();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>res();sc.onerror=()=>{gisP=null;rej(new Error('Could not reach Google'))};document.head.appendChild(sc)}))}
 function getToken(interactive){
@@ -421,7 +431,8 @@ function driveCard(){
 
 /* ---------- ui state ---------- */
 let V={tab:'log',date:today(),prog:null};
-let restAt=null,restTimer=null,undoSnap=null,toastT=null;
+let undoSnap=null,toastT=null;
+let restEnd=null,restTimer=null,restDone=false,actx=null;
 
 function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button data-a="undo">Undo</button>':'');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?6000:2500)}
 function snap(){undoSnap=JSON.stringify(D)}
@@ -435,12 +446,13 @@ function render(){
  if(V.tab==='prog')drawChart();
  if(V.tab==='hist'&&navigator.onLine&&!AND)gis().catch(()=>{});
 }
+const isRest=d=>!!(D.rest&&D.rest[d]>0)&&!(sess(d)&&sess(d).ex.length);
 function renderWeek(){
  const w=$('#week');w.hidden=V.tab!=='log';if(w.hidden)return;
  const d=pd(V.date);const mon=addDays(V.date,-((d.getDay()+6)%7));const t=today();
  const has=new Set(D.sessions.map(s=>s.date));
  let h=`<button class="arr" data-a="wk" data-n="-7" aria-label="Previous week">${ICON.l}</button>`;
- for(let i=0;i<7;i++){const s=addDays(mon,i),x=pd(s);h+=`<button class="day${s===V.date?' sel':''}${has.has(s)?' has':''}${s===t?' today':''}" data-a="day" data-d="${s}"><span>${WD[x.getDay()][0]}</span><b>${x.getDate()}</b><i></i></button>`}
+ for(let i=0;i<7;i++){const s=addDays(mon,i),x=pd(s);h+=`<button class="day${s===V.date?' sel':''}${has.has(s)?' has':''}${isRest(s)?' rday':''}${s===t?' today':''}" data-a="day" data-d="${s}" aria-label="${esc(nice(s))}${has.has(s)?', workout logged':isRest(s)?', rest day':''}"><span>${WD[x.getDay()][0]}</span><b>${x.getDate()}</b><i></i></button>`}
  w.innerHTML=h+`<button class="arr" data-a="wk" data-n="7" aria-label="Next week">${ICON.r}</button>`;
 }
 function logView(){
@@ -449,9 +461,11 @@ function logView(){
  let h=`<div class="dateline"><h2 class="disp">${t?'Today':esc(nice(V.date))}</h2><span class="mut">${t?esc(nice(V.date)):''}</span></div>`;
  if(!s||!s.ex.length){
   const lib=library(),recent=D.sessions.filter(x=>x.date!==V.date).slice(-4).reverse();
+  if(isRest(V.date))return h+`<div class="restcard"><h3 class="disp">Rest day</h3><p>Recovery counts too. Rest days don't break your day streak.</p><div class="row" style="justify-content:center"><button class="btn" data-a="unrestDay">Not a rest day</button><button class="btn" data-a="addEx">${ICON.plus} Log a workout</button></div></div>`;
   h+=`<div class="empty"><h3 class="disp">${t?'Ready when you are':'Nothing logged'}</h3><p>${D.tpl.length?'Start from a template, add an exercise, or repeat a past workout.':'Add your first exercise, or repeat a past workout\'s exercises.'}</p>
   ${tplChips()}
   <button class="btn ${D.tpl.length?'':'pri '}blk" data-a="addEx">${ICON.plus} Add exercise</button>
+  <button class="btn blk" data-a="restDay" style="margin-top:8px">Mark as rest day</button>
   ${recent.length?`<h4>Repeat a workout</h4><div class="chips">${recent.map(r=>`<button class="chip" data-a="repeat" data-d="${r.date}">${esc(short(r.date))} · ${esc(r.ex.slice(0,2).map(e=>e.name).join(', '))}${r.ex.length>2?'…':''}</button>`).join('')}</div>`:''}</div>`;
   return h}
  h+=s.ex.map(e=>{const[ls,le]=lastTime(e.name,V.date);return`<section class="ex">
@@ -549,7 +563,7 @@ function consCard(){
  const t=today(),ws=monday(t),has=new Set(D.sessions.map(s=>s.date));
  const wk=[];for(let i=11;i>=0;i--){const a=addDays(ws,-7*i);wk.push({a,n:inRange(a,addDays(a,7)).length})}
  const mx=Math.max(1,...wk.map(w=>w.n));
- let ds=0,d=has.has(t)?t:addDays(t,-1);while(has.has(d)){ds++;d=addDays(d,-1)}
+ let ds=0,d=has.has(t)||isRest(t)?t:addDays(t,-1);while(has.has(d)||isRest(d)){if(has.has(d))ds++;d=addDays(d,-1)}
  let wsN=0,w=inRange(ws,addDays(ws,7)).length?ws:addDays(ws,-7);while(inRange(w,addDays(w,7)).length){wsN++;w=addDays(w,-7)}
  const mon=D.sessions.filter(s=>s.date.slice(0,7)===t.slice(0,7)).length;
  return`<section class="card"><h3>Consistency</h3><div class="kv">
@@ -625,7 +639,7 @@ let SH=null;
 function openSheet(kind,data){const first=!SH;SH={kind,...data};if(first)history.pushState({sheet:1},'');$('#sheet').hidden=false;renderSheet()}
 function closeSheet(fromPop){if(!SH)return;SH=null;$('#sheet').hidden=true;if(!fromPop&&history.state?.sheet)history.back()}
 addEventListener('popstate',()=>{if(SH)closeSheet(true)});
-function renderSheet(){const p=$('#panel');const f={set:setSheet,add:addSheet,menu:menuSheet,imp:impSheet,tpl:tplSheet,clear:clearSheet,guide:guideSheet}[SH.kind];p.innerHTML='<div class="grab"></div>'+f();if(SH.kind==='guide')loadSteps();if(SH.focus){const el=p.querySelector(SH.focus);el&&el.focus();SH.focus=null}}
+function renderSheet(){const p=$('#panel');const f={set:setSheet,add:addSheet,menu:menuSheet,imp:impSheet,tpl:tplSheet,clear:clearSheet,guide:guideSheet,settings:settingsSheet}[SH.kind];p.innerHTML='<div class="grab"></div>'+f();if(SH.kind==='guide')loadSteps();if(SH.focus){const el=p.querySelector(SH.focus);el&&el.focus();SH.focus=null}}
 
 function defW(e){return{stack:{mini:false,p:3},plates:{base:'rod',pl:[]},db:{kg:5},kg:{kg:10},bw:{}}[e.kind]}
 function startSet(e,setId){
@@ -734,6 +748,19 @@ function clearSheet(){
  <p class="mut" style="margin:0 0 12px;font-size:13px">Your templates and other days aren't touched. You can undo straight after${C.on?', and the change syncs to Google Drive':''}.</p>
  <div class="row"><button class="btn danger-fill" data-a="clearGo">Clear day</button><button class="btn" data-a="close">Cancel</button></div>`;
 }
+function settingsSheet(){
+ const b=restBase();
+ return`<div class="ph"><h3 class="disp">Settings</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
+ <h4 style="margin-top:4px">Rest timer</h4>
+ <p class="mut" style="font-size:13px;margin:0 0 8px">Start it yourself with the timer button at the top. It counts down from your base time, and you can use −15 / +15 while it runs.</p>
+ <label class="lab">Base time</label>
+ <div class="step" style="margin-bottom:8px"><button data-a="setBase" data-n="-15" aria-label="15 seconds less">−</button><input value="${mmss(b)}" readonly aria-label="Base rest time"><button data-a="setBase" data-n="15" aria-label="15 seconds more">+</button></div>
+ <div class="chips" style="justify-content:flex-start;margin:0 0 10px">${[60,90,120,150,180,240].map(v=>`<button class="chip" data-a="setPreset" data-v="${v}" aria-pressed="${b===v}">${mmss(v)}</button>`).join('')}</div>
+ <button class="tg" data-a="setVib" aria-pressed="${C.restVib!==false}"><span>Vibrate when time's up</span><span></span></button>
+ <button class="tg" data-a="setSnd" aria-pressed="${C.restSnd!==false}"><span>Beep when time's up</span><span></span></button>
+ <button class="btn blk" data-a="testAlert" style="margin-top:6px">Test the alert</button>
+ <p class="cred">The alert plays while Gymsheet is open. If the screen is off, it plays as soon as you come back.</p>`;
+}
 function impSheet(){return`<div class="ph"><h3 class="disp">Import backup?</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div><p>This file has <b>${SH.data.sessions.length}</b> workouts. Importing replaces what's on this phone now (${D.sessions.length} workouts).</p><div class="row"><button class="btn pri" data-a="impGo">Replace</button><button class="btn" data-a="impMerge">Merge</button></div>`}
 
 /* ---------- actions ---------- */
@@ -766,7 +793,7 @@ const A={
  addPart:()=>{const l=SH.parts[SH.parts.length-1];SH.parts.push({r:Math.max(1,Math.round(l.r/3)),w:clone(l.w)});renderSheet()},
  rmPart:b=>{SH.parts.splice(+b.dataset.i,1);renderSheet()},
  saveSet:()=>{const[,e]=findEx(SH.exId);const parts=SH.parts.map(p=>{const o={r:Math.max(1,parseInt(p.r)||1),w:p.w};if(p.n&&p.n.trim())o.n=p.n.trim();return o});
-  let nid=null;if(SH.setId){e.sets.find(x=>x.id===SH.setId).parts=parts}else{nid=uid();e.sets.push({id:nid,parts});startRest()}
+  let nid=null;if(SH.setId){e.sets.find(x=>x.id===SH.setId).parts=parts}else{nid=uid();e.sets.push({id:nid,parts});/* REST TIMER: startRest() */}
   save();closeSheet();render();if(nid)checkPR(e,nid)},
  delSet:()=>{snap();const[,e]=findEx(SH.exId);e.sets=e.sets.filter(x=>x.id!==SH.setId);save();closeSheet();render();toast('Set deleted',1)},
  exMenu:b=>openSheet('menu',{exId:b.dataset.id}),
@@ -795,7 +822,7 @@ const A={
   t.u=Date.now();D.tpl=D.tpl.filter(x=>x.id!==t.id);D.tpl.push(t);D.tpl.sort((x,y)=>x.name.localeCompare(y.name));delete D.tdel[t.id];
   save();closeSheet();render();toast(`Saved ${t.name}`)},
  tDel:()=>{if(!SH.confirm){SH.t.name=$('#tname').value;SH.confirm=1;renderSheet();return}snap();D.tpl=D.tpl.filter(x=>x.id!==SH.t.id);D.tdel[SH.t.id]=Date.now();save();closeSheet();render();toast('Template deleted',1)},
- ghostOk:b=>{const[,e]=findEx(b.dataset.id);const[,le]=lastTime(e.name,V.date);const x=le&&le.sets[e.sets.length];if(!x)return;const nid=uid();e.sets.push({id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w}))});startRest();save();render();checkPR(e,nid)},
+ ghostOk:b=>{const[,e]=findEx(b.dataset.id);const[,le]=lastTime(e.name,V.date);const x=le&&le.sets[e.sets.length];if(!x)return;const nid=uid();e.sets.push({id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w}))});/* REST TIMER: startRest(); */save();render();checkPR(e,nid)},
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);save();closeSheet();render();toast('Exercise deleted',1)},
  undo:()=>{if(!undoSnap)return;D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
  copy:b=>copyText(sessText(sess(b.dataset.d))),
@@ -804,16 +831,35 @@ const A={
  impGo:()=>{snap();D=norm(SH.data);save();closeSheet();render();toast('Backup imported',1)},
  impMerge:()=>{snap();const have=new Set();for(const s of D.sessions)for(const e of s.ex)have.add(e.id);
   for(const s of SH.data.sessions){const t=sess(s.date,1);for(const e of s.ex)if(!have.has(e.id))t.ex.push(e)}save();closeSheet();render();toast('Backup merged',1)},
- restReset:()=>startRest(),
+ restGo:()=>startRest(),
+ restAdj:b=>{if(!restEnd)return;restEnd+=(+b.dataset.n)*1000;if(restEnd>Date.now())restDone=false;tick()},
+ settings:()=>openSheet('settings',{}),
+ setBase:b=>{C.restBase=Math.max(15,Math.min(600,restBase()+ +b.dataset.n));saveC();setRestBtn();renderSheet()},
+ setPreset:b=>{C.restBase=+b.dataset.v;saveC();setRestBtn();renderSheet()},
+ setVib:()=>{C.restVib=C.restVib===false;saveC();renderSheet()},
+ setSnd:()=>{C.restSnd=C.restSnd===false;saveC();renderSheet()},
+ testAlert:()=>{try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}alertRest()},
+ restDay:()=>{D.rest[V.date]=Date.now();save();render();toast('Marked as rest day')},
+ unrestDay:()=>{D.rest[V.date]=-Date.now();save();render();toast('Rest day removed')},
  syncNow:()=>sync(true),
  driveOn:()=>{const i=$('#cid');if(i){C.cid=i.value.trim();saveC()}if(!cid()){toast('Paste your Google client ID first');i&&i.focus();return}gis().catch(()=>{});sync(true)},
  driveOff:()=>{try{tok&&window.google?.accounts?.oauth2?.revoke(tok.t)}catch(e){}tok=null;localStorage.removeItem('gymsheet.tok');C.on=0;C.dirty=0;saveC();setSync();render();toast('Disconnected. Your Drive file is kept.')},
- restStop:()=>{restAt=null;clearInterval(restTimer);$('#rest').hidden=true}
+ restStop:()=>stopRest()
 };
 function addEx(t){const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};s.ex.push(e);save();render();startSet(e)}
 async function copyText(t){if(AND){AND.copy(t);toast('Copied in your Gymsheet format');return}try{await navigator.clipboard.writeText(t);toast('Copied in your Gymsheet format')}catch(err){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Could not copy')}a.remove()}}
-function startRest(){restAt=Date.now();$('#rest').hidden=false;tick();clearInterval(restTimer);restTimer=setInterval(tick,1000)}
-function tick(){if(!restAt)return;const s=Math.floor((Date.now()-restAt)/1000);$('#restT').textContent=`${Math.floor(s/60)}:${pad(s%60)}`}
+/* Rest timer: manual only, started from the header button; base time in Settings */
+const restBase=()=>Math.max(15,+C.restBase||90);
+const mmss=t=>{t=Math.max(0,Math.round(t));return`${Math.floor(t/60)}:${pad(t%60)}`};
+function startRest(){restEnd=Date.now()+restBase()*1000;restDone=false;try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}$('#rest').hidden=false;tick();clearInterval(restTimer);restTimer=setInterval(tick,250)}
+function stopRest(){restEnd=null;restDone=false;clearInterval(restTimer);$('#rest').hidden=true;$('#rest').classList.remove('over');setRestBtn()}
+function alertRest(){if(C.restVib!==false){try{navigator.vibrate&&navigator.vibrate([250,120,250,120,400])}catch(e){}}
+ if(C.restSnd!==false&&actx){try{const t0=actx.currentTime;[0,.28,.56].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1175:880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.25,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.22);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.25)})}catch(e){}}}
+function tick(){if(!restEnd)return;const left=(restEnd-Date.now())/1000,bar=$('#rest');
+ if(left>0){$('#restL').textContent='Rest';$('#restT').textContent=mmss(left);bar.classList.remove('over')}
+ else{if(!restDone){restDone=true;alertRest()}$('#restL').textContent="Time's up";$('#restT').textContent='+'+mmss(-left);bar.classList.add('over')}
+ setRestBtn()}
+function setRestBtn(){const b=$('#restBtnT');if(!b)return;const on=!!restEnd;$('#restBtn').classList.toggle('on',on);b.textContent=on?(restDone?'Again':mmss((restEnd-Date.now())/1000)):mmss(restBase())}
 
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b,ev)});
 $('#sheet').addEventListener('click',ev=>{if(ev.target.id==='sheet')closeSheet()});
@@ -833,6 +879,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='q'
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();setSync();if(C.on&&C.dirty&&tokOk()&&navigator.onLine)sync(false)}});
 
 window.gsToast=m=>toast(String(m));
+setRestBtn();
 render();setSync();
 addEventListener('online',()=>{setSync();if(C.on&&(C.dirty||!C.last))tokOk()?sync(false):null;if(C.on)gis().catch(()=>{})});
 addEventListener('offline',setSync);
