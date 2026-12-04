@@ -166,6 +166,9 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .plan .sel{margin:0;min-height:38px;font-size:14px}
 .gadd{color:var(--acc);border-color:var(--acc);min-height:40px}
 .gadd svg{width:16px;height:16px}
+.kindrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px}
+.kindrow .lab{margin:0}
+.kindrow .sel{margin:0;min-height:38px;font-size:14px}
 .subopts{border-left:2px solid var(--ln);padding-left:10px;margin:2px 0 4px}
 .restcard p{margin:0 0 12px;color:var(--mut);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:4}
@@ -705,6 +708,7 @@ function capTxt(e,w){const m=metric(e,{w,r:0});if(e.kind==='plates')return`${loa
 function setSheet(){
  const[,e]=findEx(SH.exId);const ps=SH.parts;
  let h=`<div class="ph"><h3 class="disp">${esc(e.name)}</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>`;
+ if(!e.sets.length&&!SH.setId)h+=`<div class="kindrow"><label class="lab" for="skind">Weight type</label><select class="sel" id="skind">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${e.kind===id?' selected':''}>${x.t}: ${x.e}</option>`).join('')}</select></div>`;
  h+=`<div class="fig">${plateFig(e,ps[0].w)}</div><p class="cap">${esc(capTxt(e,ps[0].w))}</p>`;
  h+=ps.map((p,i)=>{const w=p.w;let L='';
   if(e.kind==='stack')L=`<div class="step"><button data-a="pp" data-i="${i}" data-n="-1" aria-label="Fewer plates">−</button><input inputmode="numeric" value="${esc(w.p||0)}" data-f="p" data-i="${i}" aria-label="Plates"><button data-a="pp" data-i="${i}" data-n="1" aria-label="More plates">+</button></div><div class="sub">plates</div><button class="tg" data-a="mini" data-i="${i}" aria-pressed="${!!w.mini}"><span>Mini plate on top</span><span></span></button>`;
@@ -953,6 +957,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id==='progSel'){V.prog=t.value;render()}
  if(t.dataset&&t.dataset.day!=null&&t.id.startsWith('plan-')){setPlan(t.dataset.day,t.value);render();toast(t.value?`${WDL[t.dataset.day]}: ${D.tpl.find(x=>x.id===t.value).name}`:`${WDL[t.dataset.day]}: no template`)}
+ if(t.id==='skind'&&SH&&SH.kind==='set'){const[,e]=findEx(SH.exId);e.kind=t.value;if(e.kind==='db')e.pair=true;if(e.kind!=='plates')e.side=false;for(const p of SH.parts)p.w=defW(e);if(e.kind==='bw')for(const p of SH.parts)p.r=15;save();renderSheet();render();toast(`${e.name}: ${KINDS[e.kind].t}`)}
  if(t.id==='nk'){SH.nk=t.value;$('#addRes').innerHTML=addRes()}
  if(t.id==='mk'){t.dataset.k=t.value;A.mk(t)}
  if(t.id==='file'&&t.files[0]){t.files[0].text().then(x=>{let j;try{j=JSON.parse(x)}catch(e){}j=sanitize(j);if(!j){toast('That file is not a GymSheets backup');return}openSheet('imp',{data:j})});t.value=''}});
