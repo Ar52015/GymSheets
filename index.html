@@ -679,14 +679,28 @@ function addSheet(){
  <div class="qrow" style="margin-bottom:8px"><input class="inp" id="q" placeholder="Search or type a new exercise" value="${esc(q)}" autocomplete="off" aria-label="Exercise name"><button class="ib" data-a="guideQ" aria-label="How to do this exercise" style="height:42px;width:42px">${ICON.info}</button></div><div id="addRes">${addRes()}</div>`;
  return h;
 }
+function lev1(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return e+(a.length-i)+(b.length-j)<=1}
+function fz(q,name){const Q=toks(q),N=toks(name);if(!Q.length)return 0;let sc=0;
+ const qc=String(q).toLowerCase().replace(/[^a-z0-9]/g,''),nc=String(name).toLowerCase().replace(/[^a-z0-9]/g,'');if(qc.length>=4&&nc.includes(qc)&&Q.length===1&&!N.some(t=>t.startsWith(Q[0])))return 2.5+(nc.startsWith(qc)?1:0)-N.length*.05;
+ for(const qt of Q){let b=0;for(const nt of N){let v=0;if(nt===qt)v=3;else if(nt.startsWith(qt))v=2.5;else if(qt.length>=3&&nt.includes(qt))v=1.2;else if(qt.length>=4&&(lev1(qt,nt)||lev1(qt,nt.slice(0,qt.length))))v=1.5;if(v>b)b=v}if(!b)return 0;sc+=b}
+ const ql=String(q).trim().toLowerCase(),nl=String(name).toLowerCase();if(nl.startsWith(ql))sc+=2;else if(nl.includes(ql))sc+=1;return sc-N.length*.05}
+const COMMON=new Set(['Barbell Squat','Barbell Bench Press - Medium Grip','Wide-Grip Lat Pulldown','Barbell Deadlift','Dumbbell Bicep Curl','Seated Cable Rows','Pullups','Pushups','Side Lateral Raise','Dumbbell Shoulder Press','Leg Press','Triceps Pushdown','Hammer Curls','Barbell Shrug','Romanian Deadlift','Standing Calf Raises','Plank','Face Pull','Dumbbell Flyes','Incline Dumbbell Press','Dumbbell Lunges','Leg Extensions','Lying Leg Curls','Cable Crunch','Barbell Curl','EZ-Bar Curl','One-Arm Dumbbell Row','Bent Over Barbell Row','Cable Rear Delt Fly','Dumbbell Bench Press','Incline Dumbbell Curl','Hanging Leg Raise','Dips - Triceps Version','Chin-Up','Barbell Hip Thrust','Goblet Squat','Ab Crunch Machine']);
+function fzLib(q,x){let sc=fz(q,x.name);if(!sc)return 0;const Q=toks(q);for(const w of x.t)if(VARW.has(w)&&!Q.includes(w))sc-=.4;if(COMMON.has(x.name))sc+=1.5;return sc}
+const EQK={dumbbell:'db',kettlebells:'db',barbell:'plates','e-z curl bar':'kg',cable:'stack',machine:'stack','body only':'bw',bands:'bw','exercise ball':'bw','foam roll':'bw','medicine ball':'kg',other:'kg',none:'bw'};
+function libKind(x){if(/leg press|hack squat|sled/i.test(x.name))return'plates';return EQK[x.eq]||'kg'}
 function addRes(){
- const q=SH.q||'',lib=library(),k=key(q);const m=lib.filter(l=>!k||key(l.name).includes(k)).slice(0,30);const exact=lib.some(l=>key(l.name)===k);
+ const q=SH.q||'',qt=q.trim(),lib=library(),k=key(q),exact=lib.some(l=>key(l.name)===k);
+ const m=qt?lib.map(l=>({l,sc:fz(qt,l.name)})).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).map(x=>x.l).slice(0,12):lib.slice(0,30);
+ const have=new Set(lib.map(l=>key(l.name)));
+ const sug=qt.length>=2?EXN.map(x=>({x,sc:fzLib(qt,x)})).filter(o=>o.sc>0&&!have.has(key(o.x.name))).sort((a,b)=>b.sc-a.sc).slice(0,6).map(o=>o.x):[];
  let h='';
- if(q.trim()&&!exact){const nk=SH.nk||'db';h+=`<h4>New: ${esc(q.trim())}</h4><label class="lab" for="nk">Weight type</label><select class="sel" id="nk">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${nk===id?' selected':''}>${x.t}: ${x.e}</option>`).join('')}</select>
+ if(!qt&&D.tpl.length)h+=`<h4>Load a template</h4>${tplChips(1)}`;
+ if(m.length)h+=`<h4>${qt?'Your exercises':'Your exercises'}</h4><ul class="list">${m.map(l=>`<li class="lrow"><button class="li" data-a="pick" data-n="${esc(l.name)}"><span>${esc(l.name)}</span><small>${esc(short(l.last))}</small></button><button class="ib" data-a="guide" data-n="${esc(l.name)}" aria-label="How to do ${esc(l.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
+ else if(qt)h+=`<p class="mut" style="font-size:13px;margin:4px 0 8px">None of your exercises match "${esc(qt)}".</p>`;
+ if(sug.length)h+=`<h4>From the exercise library</h4><ul class="list">${sug.map(x=>`<li class="lrow"><button class="li" data-a="pickLib" data-id="${esc(x.id)}"><span>${esc(x.name)}</span><small>${esc(KINDS[libKind(x)].t)}</small></button><button class="ib" data-a="guideId" data-id="${esc(x.id)}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
+ if(qt&&!exact){const nk=SH.nk||'db';h+=`<h4>Or make your own: ${esc(qt)}</h4><label class="lab" for="nk">Weight type</label><select class="sel" id="nk">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${nk===id?' selected':''}>${x.t}: ${x.e}</option>`).join('')}</select>
   ${nk==='plates'?`<button class="tg" data-a="nside" aria-pressed="${!!SH.side}"><span>Plates each side</span><span></span></button>`:''}${nk==='db'?`<button class="tg" data-a="npair" aria-pressed="${SH.pair!==false}"><span>Pair of dumbbells (× 2)</span><span></span></button>`:''}
-  <input class="inp" id="nnote" placeholder="Note (e.g. machine assisted)" value="${esc(SH.note||'')}" style="margin:8px 0 12px"><button class="btn pri blk" data-a="create">Add ${esc(q.trim())}</button>`}
- if(!q.trim()&&D.tpl.length)h+=`<h4>Load a template</h4>${tplChips(1)}`;
- if(m.length)h+=`<h4>${q?'Matches':'Your exercises'}</h4><ul class="list">${m.map(l=>`<li class="lrow"><button class="li" data-a="pick" data-n="${esc(l.name)}"><span>${esc(l.name)}</span><small>${esc(short(l.last))}</small></button><button class="ib" data-a="guide" data-n="${esc(l.name)}" aria-label="How to do ${esc(l.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
+  <input class="inp" id="nnote" placeholder="Note (e.g. machine assisted)" value="${esc(SH.note||'')}" style="margin:8px 0 12px"><button class="btn blk" data-a="create">${ICON.plus} Add "${esc(qt)}"</button>`}
  return h;
 }
 function menuSheet(){
@@ -762,6 +776,8 @@ const A={
  mSave:()=>{const[,e]=findEx(SH.exId);const n=$('#mname').value.trim();if(n)e.name=n;e.note=$('#mnote').value.trim();save();closeSheet();render()},
  guide:b=>{const n=b.dataset.n;openGuide(n,library().some(l=>key(l.name)===key(n))?n:null)},
  guideQ:()=>{const n=(SH.q||'').trim();if(!n){toast('Type an exercise name first');$('#q').focus();return}openGuide(n,library().some(l=>key(l.name)===key(n))?n:null)},
+ pickLib:b=>{const x=EXBY.get(b.dataset.id);if(!x)return;const kd=libKind(x);D.guide[key(x.name)]=x.id;GC.clear();addEx({name:x.name,kind:kd,side:kd==='plates'&&/press|squat|sled/i.test(x.name),pair:kd==='db'&&!/one[- ]arm|single|alternate/i.test(x.name),note:''})},
+ guideId:b=>{const x=EXBY.get(b.dataset.id);if(x)openSheet('guide',{q:x.name,gq:x.name,ctx:null,id:x.id})},
  gPick:b=>{SH.id=b.dataset.id;renderSheet()},
  gUse:()=>{D.guide[key(SH.ctx)]=SH.id;GC.clear();save();renderSheet();toast(`Guide linked to ${SH.ctx}`)},
  pm:b=>{V.pm=b.dataset.m;render()},
@@ -813,7 +829,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id==='nk'){SH.nk=t.value;$('#addRes').innerHTML=addRes()}
  if(t.id==='mk'){t.dataset.k=t.value;A.mk(t)}
  if(t.id==='file'&&t.files[0]){t.files[0].text().then(x=>{let j;try{j=JSON.parse(x)}catch(e){}if(!j||!Array.isArray(j.sessions)){toast('That file is not a Gymsheet backup');return}openSheet('imp',{data:j})});t.value=''}});
-document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='q'){const n=SH.q.trim();if(!n)return;const l=library().find(x=>key(x.name)===key(n));l?addEx(l):A.create()}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='q'){const n=SH.q.trim();if(!n)return;const lib=library(),l=lib.find(x=>key(x.name)===key(n))||lib.map(x=>({x,sc:fz(n,x.name)})).filter(o=>o.sc>0).sort((a,b)=>b.sc-a.sc).map(o=>o.x)[0];l?addEx(l):A.create()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();setSync();if(C.on&&C.dirty&&tokOk()&&navigator.onLine)sync(false)}});
 
 window.gsToast=m=>toast(String(m));
