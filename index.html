@@ -185,6 +185,7 @@ h4{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--mut)}
 <script>
 {
 const KEY='gymsheet.v1';
+const AND=window.GymsheetAndroid||null; // set by the Android app wrapper
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -343,12 +344,13 @@ async function sync(interactive,retry){
 }
 function changed(){if(!C.on)return;C.dirty=1;saveC();setSync();clearTimeout(syncT);syncT=setTimeout(()=>{if(tokOk())sync(false)},2500)}
 function ago(t){if(!t)return'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} d ago`}
-function setSync(){const b=$('#syncBtn');if(!b)return;b.hidden=!C.on;if(!C.on)return;
+function setSync(){const b=$('#syncBtn');if(!b)return;b.hidden=!C.on||!!AND;if(b.hidden)return;
  const off=!navigator.onLine,due=C.dirty||!C.last;
  b.className='pill sync'+(syncing?' busy':off?' off':due?' due':'');
  b.innerHTML='<i></i>'+(syncing?'Syncing':off?(due?'Offline · saved':'Offline'):due?'Sync':'Synced');
  b.setAttribute('aria-label',syncing?'Syncing with Google Drive':off?'Offline, workouts saved on this phone':due?'Tap to sync with Google Drive':'Synced with Google Drive, tap to sync again')}
 function driveCard(){
+ if(AND)return'';
  if(C.on)return`<section class="bk"><h3 class="disp">Google Drive</h3><p><span class="ok">Connected.</span> Last synced ${esc(ago(C.last))}${C.dirty?', with changes waiting to sync':''}. Your log is in <b>${FILE}</b> in your Drive.</p>
   <div class="row"><button class="btn" data-a="syncNow">Sync now</button><button class="btn" data-a="driveOff">Disconnect</button></div></section>`;
  return`<section class="bk"><h3 class="disp">Google Drive sync</h3><p>Keep a copy of every workout in your Google Drive. Logging still works offline, and it syncs when you're back online.</p>
@@ -370,7 +372,7 @@ function render(){
  const v=$('#view');
  v.innerHTML=V.tab==='log'?logView():V.tab==='hist'?histView():progView();
  if(V.tab==='prog')drawChart();
- if(V.tab==='hist'&&navigator.onLine)gis().catch(()=>{});
+ if(V.tab==='hist'&&navigator.onLine&&!AND)gis().catch(()=>{});
 }
 function renderWeek(){
  const w=$('#week');w.hidden=V.tab!=='log';if(w.hidden)return;
@@ -401,7 +403,7 @@ function histView(){
  let h=`<div class="dateline"><h2 class="disp">History</h2><span class="mut">${D.sessions.length} workout${D.sessions.length==1?'':'s'}</span></div>`;
  if(!D.sessions.length)h+=`<div class="empty"><p>No workouts yet.</p></div>`;
  h+=[...D.sessions].reverse().map(s=>{const n=s.ex.reduce((a,e)=>a+e.sets.length,0);return`<section class="hs"><h3 class="disp">${esc(nice(s.date))}</h3><p>${esc(s.ex.map(e=>e.name).join(' · '))} — ${n} set${n==1?'':'s'}</p><div class="row"><button class="btn" data-a="open" data-d="${s.date}">Open</button><button class="btn" data-a="copy" data-d="${s.date}">Copy as text</button></div></section>`}).join('');
- h+=`<section class="bk"><h3 class="disp">Backup</h3><p>${C.on?'Your workouts are saved on this phone and synced to Google Drive. You can also keep a backup file.':'Everything is saved on this phone only, and works offline. Export a backup file every week or so, or connect Google Drive below.'}</p>
+ h+=`<section class="bk"><h3 class="disp">Backup</h3><p>${AND?'Everything is saved on this phone. Export a backup file now and then; import it to restore or move to a new phone.':C.on?'Your workouts are saved on this phone and synced to Google Drive. You can also keep a backup file.':'Everything is saved on this phone only, and works offline. Export a backup file every week or so, or connect Google Drive below.'}</p>
  <div class="row"><button class="btn" data-a="export">Export backup</button><button class="btn" data-a="import">Import backup</button></div>
  <input type="file" id="file" accept=".json,application/json" hidden></section>`+driveCard();
  return h;
@@ -571,7 +573,7 @@ const A={
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);save();closeSheet();render();toast('Exercise deleted',1)},
  undo:()=>{if(!undoSnap)return;D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
  copy:b=>copyText(sessText(sess(b.dataset.d))),
- export:()=>{const blob=new Blob([JSON.stringify(D,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`gymsheet-backup-${today()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Backup saved to Downloads')},
+ export:()=>{if(AND){AND.saveBackup(JSON.stringify(D,null,1),`gymsheet-backup-${today()}.json`);return}const blob=new Blob([JSON.stringify(D,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`gymsheet-backup-${today()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Backup saved to Downloads')},
  import:()=>$('#file').click(),
  impGo:()=>{snap();D=norm(SH.data);save();closeSheet();render();toast('Backup imported',1)},
  impMerge:()=>{snap();const have=new Set();for(const s of D.sessions)for(const e of s.ex)have.add(e.id);
@@ -583,7 +585,7 @@ const A={
  restStop:()=>{restAt=null;clearInterval(restTimer);$('#rest').hidden=true}
 };
 function addEx(t){const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};s.ex.push(e);save();render();startSet(e)}
-async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied in your Gymsheet format')}catch(err){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Could not copy')}a.remove()}}
+async function copyText(t){if(AND){AND.copy(t);toast('Copied in your Gymsheet format');return}try{await navigator.clipboard.writeText(t);toast('Copied in your Gymsheet format')}catch(err){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Could not copy')}a.remove()}}
 function startRest(){restAt=Date.now();$('#rest').hidden=false;tick();clearInterval(restTimer);restTimer=setInterval(tick,1000)}
 function tick(){if(!restAt)return;const s=Math.floor((Date.now()-restAt)/1000);$('#restT').textContent=`${Math.floor(s/60)}:${pad(s%60)}`}
 
@@ -603,6 +605,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='q'){const n=SH.q.trim();if(!n)return;const l=library().find(x=>key(x.name)===key(n));l?addEx(l):A.create()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();setSync();if(C.on&&C.dirty&&tokOk()&&navigator.onLine)sync(false)}});
 
+window.gsToast=m=>toast(String(m));
 render();setSync();
 addEventListener('online',()=>{setSync();if(C.on&&(C.dirty||!C.last))tokOk()?sync(false):null;if(C.on)gis().catch(()=>{})});
 addEventListener('offline',setSync);
