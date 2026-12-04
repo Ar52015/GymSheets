@@ -161,6 +161,9 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .day.rday i{background:transparent;border:1.5px solid var(--mut);width:7px;height:7px}
 .restcard{border:1px dashed var(--ln);border-radius:10px;padding:16px 12px;text-align:center;background:var(--sf)}
 .restcard h3{margin:0 0 4px;font-size:16px}
+.plan{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px 8px;align-items:center;margin-bottom:10px}
+.plan label{font-size:13px;font-weight:600;color:var(--mut)}
+.plan .sel{margin:0;min-height:38px;font-size:14px}
 .subopts{border-left:2px solid var(--ln);padding-left:10px;margin:2px 0 4px}
 .restcard p{margin:0 0 12px;color:var(--mut);font-size:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:4}
@@ -332,22 +335,23 @@ function sanitize(j){
  const dmap=o=>Object.fromEntries(Object.entries(nums(o)).filter(([k])=>isD(k)));
  const tpl=(Array.isArray(j.tpl)?j.tpl:[]).filter(t=>t&&typeof t.name==='string'&&t.name.trim()&&Array.isArray(t.ex)).map(t=>({id:okId(t.id),name:str(t.name,60).trim(),targets:!!t.targets,u:+t.u||0,ex:t.ex.filter(x=>x&&typeof x.name==='string'&&x.name.trim()).map(cx)}));
  const guide=Object.fromEntries(Object.entries(obj(j.guide)).filter(([k,v])=>typeof v==='string'&&/^[A-Za-z0-9_()',.-]{1,80}$/.test(v)));
- return{v:1,sessions,del:dmap(j.del),rest:dmap(j.rest),tpl,tdel:nums(j.tdel),guide};
+ const pd0=obj(obj(j.plan).days),plan={u:+obj(j.plan).u||0,days:Object.fromEntries(Object.entries(pd0).filter(([k,v])=>/^[0-6]$/.test(k)&&typeof v==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(v)))};
+ return{v:1,sessions,del:dmap(j.del),rest:dmap(j.rest),tpl,tdel:nums(j.tdel),guide,plan};
 }
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.sessions))return j}catch(e){}return seed()}
 let D=load();
-function norm(d){d.del=d.del||{};d.rest=d.rest||{};d.guide=d.guide||{};d.tpl=d.tpl||[];d.tdel=d.tdel||{};for(const s of d.sessions)s.u=s.u||0;for(const t of d.tpl)t.u=t.u||0;return d}
+function norm(d){d.plan=d.plan&&typeof d.plan==='object'?d.plan:{days:{},u:0};d.plan.days=d.plan.days||{};d.del=d.del||{};d.rest=d.rest||{};d.guide=d.guide||{};d.tpl=d.tpl||[];d.tdel=d.tdel||{};for(const s of d.sessions)s.u=s.u||0;for(const t of d.tpl)t.u=t.u||0;return d}
 norm(D);
 let H=new Map();
 let HT='';
-function snapH(){H=new Map(D.sessions.filter(s=>s.ex.length).map(s=>[s.date,JSON.stringify(s.ex)]));HT=JSON.stringify([D.tpl||[],D.guide||{},D.rest||{}])}
+function snapH(){H=new Map(D.sessions.filter(s=>s.ex.length).map(s=>[s.date,JSON.stringify(s.ex)]));HT=JSON.stringify([D.tpl||[],D.guide||{},D.rest||{},D.plan||{}])}
 function persist(){D.sessions=D.sessions.filter(s=>s.ex.length);D.sessions.sort((a,b)=>a.date<b.date?-1:1);try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('Could not save on this phone')}}
 function save(){
  norm(D);const now=Date.now();let ch=false;
  const live=new Set();
  for(const s of D.sessions){if(!s.ex.length)continue;live.add(s.date);const j=JSON.stringify(s.ex);if(H.get(s.date)!==j){s.u=now;delete D.del[s.date];ch=true}}
  for(const d of H.keys())if(!live.has(d)){D.del[d]=now;ch=true}
- if(JSON.stringify([D.tpl,D.guide,D.rest])!==HT)ch=true;
+ if(JSON.stringify([D.tpl,D.guide,D.rest,D.plan])!==HT)ch=true;
  ver++;persist();snapH();if(ch)changed();
 }
 persist();snapH();
@@ -394,7 +398,7 @@ function merge(a,b){
  const tdel={...(a.tdel||{})};for(const[k,v]of Object.entries(b.tdel||{}))tdel[k]=Math.max(tdel[k]||0,v);
  const tm=new Map();for(const t of[...(a.tpl||[]),...(b.tpl||[])]){const o=tm.get(t.id);if(!o||(t.u||0)>(o.u||0))tm.set(t.id,t)}
  const tpl=[...tm.values()].filter(t=>!(tdel[t.id]>=(t.u||0))).sort((x,y)=>x.name.localeCompare(y.name));
- return{v:1,sessions,del,tpl,tdel,guide:{...(b.guide||{}),...(a.guide||{})},rest:(()=>{const o={...(a.rest||{})};for(const[k,v]of Object.entries(b.rest||{}))if(!(k in o)||Math.abs(v)>Math.abs(o[k]))o[k]=v;return o})()};
+ return{v:1,sessions,del,tpl,tdel,plan:((a.plan&&a.plan.u)||0)>=((b.plan&&b.plan.u)||0)?a.plan:b.plan,guide:{...(b.guide||{}),...(a.guide||{})},rest:(()=>{const o={...(a.rest||{})};for(const[k,v]of Object.entries(b.rest||{}))if(!(k in o)||Math.abs(v)>Math.abs(o[k]))o[k]=v;return o})()};
 }
 function gis(){return gisP||(gisP=new Promise((res,rej)=>{if(window.google?.accounts?.oauth2)return res();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>res();sc.onerror=()=>{gisP=null;rej(new Error('Could not reach Google'))};document.head.appendChild(sc)}))}
 function getToken(interactive){
@@ -487,8 +491,9 @@ function logView(){
  if(!s||!s.ex.length){
   const lib=library(),recent=D.sessions.filter(x=>x.date!==V.date).slice(-4).reverse();
   if(isRest(V.date))return h+`<div class="restcard"><h3 class="disp">Rest day</h3><p>Recovery counts too. Up to 2 rest days in a row keep your day streak going; a 3rd ends it.</p><div class="row" style="justify-content:center"><button class="btn" data-a="unrestDay">Not a rest day</button><button class="btn" data-a="addEx">${ICON.plus} Log a workout</button></div></div>`;
-  h+=`<div class="empty"><h3 class="disp">${t?'Ready when you are':'Nothing logged'}</h3><p>${D.tpl.length?'Start from a template, add an exercise, or repeat a past workout.':'Add your first exercise, or repeat a past workout\'s exercises.'}</p>
-  ${tplChips()}
+  h+=`<div class="empty"><h3 class="disp">${t?'Ready when you are':'Nothing logged'}</h3><p>${planFor(V.date)?`${WDL[pd(V.date).getDay()]} is planned as <b>${esc(planFor(V.date).name)}</b>.`:D.tpl.length?'Start from a template, add an exercise, or repeat a past workout.':'Add your first exercise, or repeat a past workout\'s exercises.'}</p>
+  ${(()=>{const pt=planFor(V.date);return pt?`<button class="btn pri blk" data-a="useTpl" data-id="${esc(pt.id)}" style="margin-bottom:8px">Autofill ${WDL[pd(V.date).getDay()]} template: ${esc(pt.name)}</button>`:''})()}
+  ${planFor(V.date)?`<button class="btn blk" data-a="pickTpl" style="margin-bottom:8px">Fill another template</button>`:tplChips()}
   <button class="btn ${D.tpl.length?'':'pri '}blk" data-a="addEx">${ICON.plus} Add exercise</button>
   <button class="btn blk" data-a="restDay" style="margin-top:8px">Mark as rest day</button>
   ${recent.length?`<h4>Repeat a workout</h4><div class="chips">${recent.map(r=>`<button class="chip" data-a="repeat" data-d="${r.date}">${esc(short(r.date))} · ${esc(r.ex.slice(0,2).map(e=>e.name).join(', '))}${r.ex.length>2?'…':''}</button>`).join('')}</div>`:''}</div>`;
@@ -499,6 +504,7 @@ function logView(){
   <ul class="sets">${e.sets.map((x,i)=>`<li><button class="set" data-a="editSet" data-id="${e.id}" data-s="${x.id}"><span class="n">${i+1}</span><span class="t">${setHtml(e,x)}${PRS.has(x.id)?'<b class="prb">PR</b>':''}</span></button></li>`).join('')}${e.tgt&&le?le.sets.slice(e.sets.length).map((x,j)=>`<li class="gl"><button class="set ghost" data-a="addSet" data-id="${e.id}" aria-label="Edit and log set ${e.sets.length+j+1}"><span class="n">${e.sets.length+j+1}</span><span class="t">${setHtml(le,x)}</span></button>${j===0?`<button class="okb" data-a="ghostOk" data-id="${e.id}" aria-label="Log set ${e.sets.length+1} as shown">${ICON.check}</button>`:'<span></span>'}</li>`).join(''):''}</ul>
   <button class="addset" data-a="addSet" data-id="${e.id}">${ICON.plus} Add set</button></section>`}).join('');
  h+=`<div class="row" style="margin-top:4px"><button class="btn pri" data-a="addEx">${ICON.plus} Add exercise</button><button class="btn" data-a="copy" data-d="${s.date}">Copy as text</button></div>
+ ${D.tpl.length?'<button class="btn blk" data-a="pickTpl" style="margin-top:8px">Fill another template</button>':''}
  <button class="btn blk" data-a="saveTpl" style="margin-top:8px">Save as template</button>
  <button class="btn blk danger" data-a="clearDay" style="margin-top:8px">Clear this day</button>`;
  return h;
@@ -664,7 +670,7 @@ let SH=null;
 function openSheet(kind,data){const first=!SH;SH={kind,...data};if(first)history.pushState({sheet:1},'');$('#sheet').hidden=false;renderSheet()}
 function closeSheet(fromPop){if(!SH)return;SH=null;$('#sheet').hidden=true;if(!fromPop&&history.state?.sheet)history.back()}
 addEventListener('popstate',()=>{if(SH)closeSheet(true)});
-function renderSheet(){const p=$('#panel');const f={set:setSheet,add:addSheet,menu:menuSheet,imp:impSheet,tpl:tplSheet,clear:clearSheet,guide:guideSheet,settings:settingsSheet}[SH.kind];p.innerHTML='<div class="grab"></div>'+f();if(SH.kind==='guide')loadSteps();if(SH.focus){const el=p.querySelector(SH.focus);el&&el.focus();SH.focus=null}}
+function renderSheet(){const p=$('#panel');const f={set:setSheet,add:addSheet,menu:menuSheet,imp:impSheet,tpl:tplSheet,tplPick:tplPickSheet,clear:clearSheet,guide:guideSheet,settings:settingsSheet}[SH.kind];p.innerHTML='<div class="grab"></div>'+f();if(SH.kind==='guide')loadSteps();if(SH.focus){const el=p.querySelector(SH.focus);el&&el.focus();SH.focus=null}}
 
 function defW(e){return{stack:{mini:false,p:3},plates:{base:'rod',pl:[]},db:{kg:5},kg:{kg:10},bw:{}}[e.kind]}
 function startSet(e,setId){
@@ -753,16 +759,30 @@ function menuSheet(){
  <div class="row" style="margin-bottom:10px"><button class="btn" data-a="mv" data-n="-1"${i===0?' disabled':''}>Move up</button><button class="btn" data-a="mv" data-n="1"${i===s.ex.length-1?' disabled':''}>Move down</button></div>
  <div class="row"><button class="btn pri" data-a="mSave">Save</button><button class="btn danger" data-a="mDel">${SH.confirm?'Tap again to delete':'Delete exercise'}</button></div>`;
 }
+const WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const planFor=d=>{const id=D.plan&&D.plan.days[pd(d).getDay()];return id?D.tpl.find(t=>t.id===id)||null:null};
+function setPlan(day,id){D.plan.days={...D.plan.days};if(id)D.plan.days[day]=id;else delete D.plan.days[day];D.plan.u=Date.now();save()}
+function tplPickSheet(){return`<div class="ph"><h3 class="disp">Fill a template</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
+ ${D.tpl.length?`<p class="mut" style="font-size:13px;margin:0 0 8px">Adds the template's exercises to ${esc(V.date===today()?'today':nice(V.date))}. Exercises already here are skipped.</p><ul class="list">${D.tpl.map(t=>`<li><button class="li" data-a="useTpl" data-id="${esc(t.id)}"><span><b style="font-weight:600">${esc(t.name)}</b><small class="alt">${esc(t.ex.map(x=>x.name).join(', '))}</small></span><small>${t.ex.length}</small></button></li>`).join('')}</ul>`:'<p class="mut">No templates yet.</p>'}
+ <button class="btn blk" data-a="newTpl">${ICON.plus} New template</button>`}
 function tplChips(left){return D.tpl.length?`<div class="chips"${left?' style="justify-content:flex-start;margin:0 0 10px"':' style="margin:0 0 12px"'}>${D.tpl.map(t=>`<button class="chip tchip" data-a="useTpl" data-id="${esc(t.id)}"><b>${esc(t.name)}</b> · ${t.ex.length}</button>`).join('')}</div>`:''}
 function tplSheet(){
  const t=SH.t;
- return`<div class="ph"><h3 class="disp">${SH.isNew?'Save as template':'Edit template'}</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
+ return`<div class="ph"><h3 class="disp">${SH.isNew?(SH.scratch?'New template':'Save as template'):'Edit template'}</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
  <label class="lab" for="tname">Name</label><input class="inp" id="tname" value="${esc(t.name)}" placeholder="e.g. Pull A, Shoulders &amp; abs" autocomplete="off" style="margin-bottom:8px">
  <button class="tg" data-a="tTgt" aria-pressed="${!!t.targets}"><span>Show last time's sets as targets (tap ✓ to log each one)</span><span></span></button>
  <h4>${t.ex.length} exercise${t.ex.length==1?'':'s'}</h4>
- <ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button></li>`).join('')}</ul>
- <div class="row"><button class="btn pri" data-a="tSave">Save template</button>${SH.isNew?'':`<button class="btn danger" data-a="tDel">${SH.confirm?'Tap again to delete':'Delete'}</button>`}</div>`;
+ ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button></li>`).join('')}</ul>
+ <label class="lab" for="tq">Add exercise</label><input class="inp" id="tq" value="${esc(SH.tq||'')}" placeholder="Search your exercises or the library" autocomplete="off" style="margin-bottom:6px"><div id="tres">${tplRes()}</div>
+ <div class="row" style="margin-top:8px"><button class="btn pri" data-a="tSave">Save template</button>${SH.isNew?'':`<button class="btn danger" data-a="tDel">${SH.confirm?'Tap again to delete':'Delete'}</button>`}</div>`;
 }
+function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH.t.ex.map(x=>key(x.name))),lib=library();
+ const mine=lib.map(l=>({l,sc:fz(q,l.name)})).filter(o=>o.sc>0&&!inT.has(key(o.l.name))).sort((a,b)=>b.sc-a.sc).slice(0,5).map(o=>o.l);
+ const have=new Set(lib.map(l=>key(l.name))),seen=new Set();
+ const sug=[...ALX,...EXN].map(x=>({x,sc:fzLib(q,x)})).filter(o=>o.sc>0&&!have.has(key(o.x.name))&&!inT.has(key(o.x.name))).sort((a,b)=>b.sc-a.sc).filter(o=>{const k=key(o.x.name);if(seen.has(k))return false;seen.add(k);return true}).slice(0,4).map(o=>o.x);
+ const row=(n,k,id,sub)=>`<li class="lrow"><button class="li" data-a="tAdd" data-n="${esc(n)}" data-k="${k}"${id?` data-id="${esc(id)}"`:''}><span>${esc(n)}${sub?`<small class="alt">${esc(sub)}</small>`:''}</span><small>${esc(KINDS[k].t)}</small></button><span></span></li>`;
+ const h=mine.map(l=>row(l.name,l.kind,'','')).join('')+sug.map(x=>row(x.name,libKind(x),x.id,'from the exercise library')).join('');
+ return h?`<ul class="list">${h}</ul>`:'<p class="mut" style="font-size:13px">No matches.</p>'}
 function useTpl(t){
  const s=sess(V.date,1),have=new Set(s.ex.map(e=>key(e.name)));let n=0;
  for(const x of t.ex){if(have.has(key(x.name)))continue;s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(t.targets?{tgt:1}:{})});n++}
@@ -778,7 +798,12 @@ function clearSheet(){
 function settingsSheet(){
  const b=restBase();
  return`<div class="ph"><h3 class="disp">Settings</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
- <h4 style="margin-top:4px">Rest timer</h4>
+ <h4 style="margin-top:4px">Weekly plan</h4>
+ <p class="mut" style="font-size:13px;margin:0 0 8px">Link a template to a weekday. On that day you get a one-tap "Autofill" button.</p>
+ <div class="plan">${[1,2,3,4,5,6,0].map(d=>`<label for="plan-${d}">${WDL[d].slice(0,3)}</label><select class="sel" id="plan-${d}" data-day="${d}"><option value="">No template</option>${D.tpl.map(t=>`<option value="${esc(t.id)}"${D.plan.days[d]===t.id?' selected':''}>${esc(t.name)}</option>`).join('')}</select>`).join('')}</div>
+ ${D.tpl.length?`<ul class="list">${D.tpl.map(t=>`<li><button class="li" data-a="editTpl" data-id="${esc(t.id)}"><span>${esc(t.name)}</span><small>${t.ex.length} exercise${t.ex.length==1?'':'s'} · Edit</small></button></li>`).join('')}</ul>`:''}
+ <button class="btn blk" data-a="newTpl">${ICON.plus} New template</button>
+ <h4>Rest timer</h4>
  <p class="mut" style="font-size:13px;margin:0 0 8px">Start it yourself with the timer button at the top. It counts down from your base time, and you can use −15 / +15 while it runs.</p>
  <label class="lab">Base time</label>
  <div class="step" style="margin-bottom:8px"><button data-a="setBase" data-n="-15" aria-label="15 seconds less">−</button><input value="${mmss(b)}" readonly aria-label="Base rest time"><button data-a="setBase" data-n="15" aria-label="15 seconds more">+</button></div>
@@ -843,7 +868,13 @@ const A={
  clearDay:()=>{const s=sess(V.date);if(s&&s.ex.length)openSheet('clear',{date:V.date})},
  clearGo:()=>{snap();const s=sess(SH.date);if(s)s.ex=[];save();closeSheet();render();scrollTo(0,0);toast('Day cleared',1)},
  saveTpl:()=>{const s=sess(V.date);if(!s||!s.ex.length)return;const ex=s.ex.map(e=>({name:e.name,kind:e.kind,side:!!e.side,pair:!!e.pair,note:e.note||''}));openSheet('tpl',{isNew:true,t:{name:'',targets:true,ex},focus:'#tname'})},
- editTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(t)openSheet('tpl',{t:clone(t)})},
+ editTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(t)openSheet('tpl',{t:clone(t),fromSettings:!!(SH&&SH.kind==='settings')})},
+ newTpl:()=>openSheet('tpl',{isNew:true,scratch:true,fromSettings:!!(SH&&SH.kind==='settings'),t:{name:'',targets:true,ex:[]},focus:'#tname'}),
+ pickTpl:()=>openSheet('tplPick',{}),
+ tAdd:b=>{SH.t.name=$('#tname').value;const n=b.dataset.n,l=library().find(x=>key(x.name)===key(n)),k=b.dataset.k;
+  SH.t.ex.push(l?{name:l.name,kind:l.kind,side:!!l.side,pair:!!l.pair,note:l.note||''}:{name:n,kind:k,side:k==='plates'&&/press|squat|sled/i.test(n),pair:k==='db'&&!/one[- ]arm|single|alternate|incline row|supported/i.test(n),note:''});
+  if(b.dataset.id&&!D.guide[key(n)]){D.guide[key(n)]=b.dataset.id;GC.clear()}
+  SH.tq='';renderSheet();const q=$('#tq');q&&q.focus()},
  useTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(!t)return;if(SH)closeSheet();useTpl(t)},
  tTgt:()=>{SH.t.name=$('#tname').value;SH.t.targets=!SH.t.targets;renderSheet()},
  tUp:b=>{SH.t.name=$('#tname').value;const i=+b.dataset.i,a=SH.t.ex;if(i<1)return;[a[i-1],a[i]]=[a[i],a[i-1]];renderSheet()},
@@ -852,8 +883,8 @@ const A={
   const same=D.tpl.find(x=>key(x.name)===key(t.name)&&x.id!==t.id);
   if(SH.isNew&&same){t.id=same.id}else if(!t.id)t.id=uid();
   t.u=Date.now();D.tpl=D.tpl.filter(x=>x.id!==t.id);D.tpl.push(t);D.tpl.sort((x,y)=>x.name.localeCompare(y.name));delete D.tdel[t.id];
-  save();closeSheet();render();toast(`Saved ${t.name}`)},
- tDel:()=>{if(!SH.confirm){SH.t.name=$('#tname').value;SH.confirm=1;renderSheet();return}snap();D.tpl=D.tpl.filter(x=>x.id!==SH.t.id);D.tdel[SH.t.id]=Date.now();save();closeSheet();render();toast('Template deleted',1)},
+  save();if(SH.fromSettings){openSheet('settings',{})}else closeSheet();render();toast(`Saved ${t.name}`)},
+ tDel:()=>{if(!SH.confirm){SH.t.name=$('#tname').value;SH.confirm=1;renderSheet();return}snap();D.tpl=D.tpl.filter(x=>x.id!==SH.t.id);D.tdel[SH.t.id]=Date.now();{let pc=false;const days={...D.plan.days};for(const[d,id]of Object.entries(days))if(id===SH.t.id){delete days[d];pc=true}if(pc){D.plan.days=days;D.plan.u=Date.now()}}save();if(SH.fromSettings){openSheet('settings',{})}else closeSheet();render();toast('Template deleted',1)},
  ghostOk:b=>{const[,e]=findEx(b.dataset.id);const[,le]=lastTime(e.name,V.date);const x=le&&le.sets[e.sets.length];if(!x)return;const nid=uid();e.sets.push({id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w}))});/* REST TIMER: startRest(); */save();render();checkPR(e,nid)},
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);save();closeSheet();render();toast('Exercise deleted',1)},
  undo:()=>{if(!undoSnap)return;if(ver!==undoVer){undoSnap=null;$('#toast').hidden=true;toast("Can't undo after other changes");return}D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
@@ -906,12 +937,14 @@ $('#sheet').addEventListener('click',ev=>{if(ev.target.id==='sheet')closeSheet()
 document.addEventListener('input',ev=>{const t=ev.target;
  if(t.id==='q'){SH.q=t.value;$('#addRes').innerHTML=addRes();return}
  if(t.id==='nnote'){SH.note=t.value;return}
+ if(t.id==='tq'){SH.tq=t.value;$('#tres').innerHTML=tplRes();return}
  if(t.id==='gq'){SH.gq=t.value;$('#gres').innerHTML=guideRes();return}
  if(t.dataset.f&&SH?.parts){const p=SH.parts[+t.dataset.i];const f=t.dataset.f;
   if(f==='r')p.r=t.value;else if(f==='n')p.n=t.value;else if(f==='p')p.w.p=Math.max(0,parseInt(t.value)||0);else if(f==='kg'){const v=t.value.replace(',','.').trim();p.w.kg=v===''||!isFinite(+v)?null:Math.max(0,+v)}
   if(f!=='n'&&f!=='r'){const[,e]=findEx(SH.exId);if(+t.dataset.i===0){$('#panel .fig').innerHTML=plateFig(e,SH.parts[0].w);$('#panel .cap').textContent=capTxt(e,SH.parts[0].w)}}}});
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.id==='progSel'){V.prog=t.value;render()}
+ if(t.dataset&&t.dataset.day!=null&&t.id.startsWith('plan-')){setPlan(t.dataset.day,t.value);render();toast(t.value?`${WDL[t.dataset.day]}: ${D.tpl.find(x=>x.id===t.value).name}`:`${WDL[t.dataset.day]}: no template`)}
  if(t.id==='nk'){SH.nk=t.value;$('#addRes').innerHTML=addRes()}
  if(t.id==='mk'){t.dataset.k=t.value;A.mk(t)}
  if(t.id==='file'&&t.files[0]){t.files[0].text().then(x=>{let j;try{j=JSON.parse(x)}catch(e){}j=sanitize(j);if(!j){toast('That file is not a GymSheets backup');return}openSheet('imp',{data:j})});t.value=''}});
