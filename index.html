@@ -1076,7 +1076,7 @@ function wkStart(){const n=Date.now();RUN={start:n,date:today(),mode:'work',ms:n
 function wkLoop(){$('#rest').hidden=!RUN;clearInterval(restTimer);if(RUN){tick();restTimer=setInterval(tick,500)}else setRestBtn()}
 function wkSwitch(to){if(!RUN||RUN.mode===to)return;const n=Date.now(),d=n-RUN.ms;if(RUN.mode==='rest'){RUN.ra+=d;RUN.rt+=d}else RUN.wt+=d;RUN.mode=to;RUN.ms=n;RUN.al=false;saveRun();tick()}
 function wkSaved(x,first){if(!RUN||V.date!==RUN.date)return;const n=Date.now();let ra=RUN.ra;if(RUN.mode==='rest'){ra+=n-RUN.ms;RUN.rt+=n-RUN.ms}else RUN.wt+=n-RUN.ms;
- if(ra>=5000&&!first)x.rest=Math.round(ra/1000);RUN.ra=0;RUN.mode='rest';RUN.ms=n;RUN.al=false;saveRun();tick()}
+ if(ra>=10000&&!first)x.rest=Math.round(ra/1000);RUN.ra=0;RUN.mode='rest';RUN.ms=n;RUN.al=false;saveRun();tick()}
 function stopRest(){RUN=null;saveRun();wkLoop()}
 function alertRest(){if(C.alerts===false||C.restAlert===false)return;if(C.restVib!==false){try{navigator.vibrate&&navigator.vibrate([250,120,250,120,400])}catch(e){}}
  if(C.restSnd!==false&&actx){try{const t0=actx.currentTime;[0,.28,.56].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1175:880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.25,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.22);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.25)})}catch(e){}}}
