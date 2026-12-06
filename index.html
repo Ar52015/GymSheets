@@ -838,7 +838,7 @@ function tplSheet(){
  <label class="lab" for="tname">Name</label><input class="inp" id="tname" value="${esc(t.name)}" placeholder="e.g. Pull A, Shoulders &amp; abs" autocomplete="off" style="margin-bottom:8px">
  <button class="tg" data-a="tTgt" aria-pressed="${!!t.targets}"><span>Show last time's sets as targets (tap ✓ to log each one)</span><span></span></button>
  <h4>${t.ex.length} exercise${t.ex.length==1?'':'s'}</h4>
- ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="guideT" data-n="${esc(x.name)}" data-k="${x.kind}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button><div class="tplan">${x.kind==='cardio'?`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sessions"><span>×</span><input inputmode="decimal" data-tp="min" data-i="${i}" value="${esc(x.plan&&x.plan.min||'')}" placeholder="–" aria-label="Minutes"><span>min</span>`:`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sets"><span>sets ×</span><input inputmode="numeric" data-tp="r" data-i="${i}" value="${esc(x.plan&&x.plan.r||'')}" placeholder="–" aria-label="Reps"><span>reps</span>`}</div></li>`).join('')}</ul>
+ ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="guideT" data-n="${esc(x.name)}" data-k="${x.kind}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button><div class="tplan">${x.kind==='cardio'?`<input inputmode="decimal" data-tp="min" data-i="${i}" value="${esc(x.plan&&x.plan.min||'')}" placeholder="–" aria-label="Minutes"><span>min</span>`:`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sets"><span>sets ×</span><input inputmode="numeric" data-tp="r" data-i="${i}" value="${esc(x.plan&&x.plan.r||'')}" placeholder="–" aria-label="Reps"><span>reps</span>`}</div></li>`).join('')}</ul>
  <label class="lab" for="tq">Add exercise</label><input class="inp" id="tq" value="${esc(SH.tq||'')}" placeholder="Search your exercises or the library" autocomplete="off" style="margin-bottom:6px"><div id="tres">${tplRes()}</div>
  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="tSave">Save template</button>${SH.isNew?'':`<button class="btn danger" data-a="tDel">${SH.confirm?'Tap again to delete':'Delete'}</button>`}</div>`;
 }
@@ -951,7 +951,7 @@ const A={
  pm:b=>{V.pm=b.dataset.m;render()},
  clearDay:()=>{const s=sess(V.date);if(s&&s.ex.length)openSheet('clear',{date:V.date})},
  clearGo:()=>{snap();const s=sess(SH.date);if(s)s.ex=[];save();closeSheet();render();scrollTo(0,0);toast('Day cleared',1)},
- saveTpl:()=>{const s=sess(V.date);if(!s||!s.ex.length)return;const ex=s.ex.map(e=>{const f=e.sets[0]&&e.sets[0].parts[0];const plan=e.kind==='cardio'?(f&&+f.w.min?{n:e.sets.length,min:+f.w.min}:null):(e.sets.length?{n:e.sets.length,r:+f.r}:null);return{name:e.name,kind:e.kind,side:!!e.side,pair:!!e.pair,note:e.note||'',...(e.ph?{ph:e.ph}:{}),...(plan?{plan}:{})}});openSheet('tpl',{isNew:true,t:{name:'',targets:true,ex},focus:'#tname'})},
+ saveTpl:()=>{const s=sess(V.date);if(!s||!s.ex.length)return;const ex=s.ex.map(e=>{const f=e.sets[0]&&e.sets[0].parts[0];const plan=e.kind==='cardio'?(f&&+f.w.min?{min:+f.w.min}:null):(e.sets.length?{n:e.sets.length,r:+f.r}:null);return{name:e.name,kind:e.kind,side:!!e.side,pair:!!e.pair,note:e.note||'',...(e.ph?{ph:e.ph}:{}),...(plan?{plan}:{})}});openSheet('tpl',{isNew:true,t:{name:'',targets:true,ex},focus:'#tname'})},
  editTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(t)openSheet('tpl',{t:clone(t),fromSettings:!!(SH&&SH.kind==='settings')})},
  newTpl:()=>openSheet('tpl',{isNew:true,scratch:true,fromSettings:!!(SH&&SH.kind==='settings'),t:{name:'',targets:true,ex:[]},focus:'#tname'}),
  pickTpl:()=>openSheet('tplPick',{}),
@@ -1002,7 +1002,7 @@ const A={
  restStop:()=>stopRest()
 };
 function tgtSets(e){const[,le]=lastTime(e.name,V.date),pl=e.plan;
- if(pl&&(+pl.n||+pl.r||+pl.min)){const n=Math.max(1,+pl.n||(le?le.sets.length:1)),out=[];
+ if(pl&&(+pl.n||+pl.r||+pl.min)){const n=e.kind==='cardio'?1:Math.max(1,+pl.n||(le?le.sets.length:1)),out=[];
   for(let i=0;i<n;i++){const base=le&&(le.sets[i]||le.sets[le.sets.length-1]),w=base?clone(base.parts[0].w):defW(e);
    if(e.kind==='cardio'){if(+pl.min)w.min=+pl.min;out.push({parts:[{r:1,w}]})}
    else out.push({parts:[{r:+pl.r||(base?base.parts[0].r:10),w}]})}
