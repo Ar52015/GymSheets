@@ -101,7 +101,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .set.ghost .t b{color:var(--mut)}
 .okb{width:40px;height:38px;display:grid;place-items:center;border:1px solid var(--acc);border-radius:7px;background:var(--accs);color:var(--acc)}
 .okb:active{background:var(--acc);color:#fff}
-.trow{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px;gap:6px;align-items:center;padding:6px 6px 6px 10px;background:var(--sf)}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px 36px;gap:6px;align-items:center;padding:6px 6px 6px 10px;background:var(--sf)}
 .trow small{display:block;font-size:12px;color:var(--mut)}
 .trow b{font-weight:500}
 .pl li b.prb{display:inline-block;color:#fff;font-size:10px;margin:0 0 0 6px}
@@ -567,13 +567,14 @@ function guideId(name){const k=key(name);if(D.guide&&D.guide[k])return D.guide[k
 function grpOf(name){const x=EXBY.get(guideId(name));return x&&x.p.length?GROUP[MUS[x.p[0]]]||'Other':'Other'}
 const encP=id=>id.split('/').map(encodeURIComponent).join('/');
 const STEPS=new Map();
-function openGuide(name,ctx){openSheet('guide',{q:name,gq:name,ctx:ctx||null,id:guideId(name)||(matchEx(name,1,kindOf(name))[0]||{}).id||null})}
+function prevSH(){if(!SH||!['add','tpl'].includes(SH.kind))return null;if(SH.kind==='tpl'){const n=$('#tname');if(n)SH.t.name=n.value}return clone({...SH,focus:null})}
+function openGuide(name,ctx,more){openSheet('guide',{q:name,gq:name,ctx:ctx||null,id:(more&&more.id)||guideId(name)||(matchEx(name,1,kindOf(name))[0]||{}).id||null,prev:prevSH(),...(more||{})})}
 function guideRes(){const ms=matchEx(SH.gq,8,kindOf(SH.q||''));if(SH.id&&!ms.find(m=>m.id===SH.id))ms.unshift({id:SH.id});
  return ms.length?`<div class="chips" style="justify-content:flex-start;margin:0 0 10px">${ms.map(m=>`<button class="chip" data-a="gPick" data-id="${esc(m.id)}" aria-pressed="${m.id===SH.id}">${esc(EXBY.get(m.id).name)}</button>`).join('')}</div>`:'<p class="mut" style="font-size:13px">No matches. Try a shorter or more common name, like "row" or "curl".</p>'}
 function guideSheet(){
  const x=EXBY.get(SH.id),mine=SH.ctx&&D.guide&&D.guide[key(SH.ctx)]===SH.id;
  const addN=x?(SH.ctx||SH.addName||x.name):'';
- let h=`<div class="ph"><h3 class="disp">How to: ${esc(SH.q||'exercise')}</h3><div class="row" style="gap:8px;flex-wrap:nowrap">${x?`<button class="tbtn gadd" data-a="gAdd" aria-label="Add ${esc(addN)} to ${V.date===today()?'today':esc(nice(V.date))}">${ICON.plus}Add</button>`:''}<button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div></div>
+ let h=`<div class="ph"><h3 class="disp">How to: ${esc(SH.q||'exercise')}</h3><div class="row" style="gap:8px;flex-wrap:nowrap">${x?`<button class="tbtn gadd" data-a="gAdd" aria-label="Add ${esc(addN)} to ${SH.prev&&SH.prev.kind==='tpl'?'the template':V.date===today()?'today':esc(nice(V.date))}">${ICON.plus}Add</button>`:''}<button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div></div>
  <label class="lab" for="gq">Matches for</label><input class="inp" id="gq" value="${esc(SH.gq)}" autocomplete="off" style="margin-bottom:8px"><div id="gres">${guideRes()}</div>`;
  if(!x)return h;
  const mus=a=>a.map(i=>MUS[i]).join(', ');
@@ -835,7 +836,7 @@ function tplSheet(){
  <label class="lab" for="tname">Name</label><input class="inp" id="tname" value="${esc(t.name)}" placeholder="e.g. Pull A, Shoulders &amp; abs" autocomplete="off" style="margin-bottom:8px">
  <button class="tg" data-a="tTgt" aria-pressed="${!!t.targets}"><span>Show last time's sets as targets (tap ✓ to log each one)</span><span></span></button>
  <h4>${t.ex.length} exercise${t.ex.length==1?'':'s'}</h4>
- ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button></li>`).join('')}</ul>
+ ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="guideT" data-n="${esc(x.name)}" data-k="${x.kind}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button></li>`).join('')}</ul>
  <label class="lab" for="tq">Add exercise</label><input class="inp" id="tq" value="${esc(SH.tq||'')}" placeholder="Search your exercises or the library" autocomplete="off" style="margin-bottom:6px"><div id="tres">${tplRes()}</div>
  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="tSave">Save template</button>${SH.isNew?'':`<button class="btn danger" data-a="tDel">${SH.confirm?'Tap again to delete':'Delete'}</button>`}</div>`;
 }
@@ -843,7 +844,7 @@ function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH
  const mine=lib.map(l=>({l,sc:fz(q,l.name)})).filter(o=>o.sc>0&&!inT.has(key(o.l.name))).sort((a,b)=>b.sc-a.sc).slice(0,5).map(o=>o.l);
  const have=new Set(lib.map(l=>key(l.name))),seen=new Set();
  const sug=[...ALX,...EXN].map(x=>({x,sc:fzLib(q,x)})).filter(o=>o.sc>0&&!have.has(key(o.x.name))&&!inT.has(key(o.x.name))).sort((a,b)=>b.sc-a.sc).filter(o=>{const k=key(o.x.name);if(seen.has(k))return false;seen.add(k);return true}).slice(0,4).map(o=>o.x);
- const row=(n,k,id,sub)=>`<li class="lrow"><button class="li" data-a="tAdd" data-n="${esc(n)}" data-k="${k}"${id?` data-id="${esc(id)}"`:''}><span>${esc(n)}${sub?`<small class="alt">${esc(sub)}</small>`:''}</span><small>${esc(KINDS[k].t)}</small></button><span></span></li>`;
+ const row=(n,k,id,sub)=>`<li class="lrow"><button class="li" data-a="tAdd" data-n="${esc(n)}" data-k="${k}"${id?` data-id="${esc(id)}"`:''}><span>${esc(n)}${sub?`<small class="alt">${esc(sub)}</small>`:''}</span><small>${esc(KINDS[k].t)}</small></button><button class="ib" data-a="guideT" data-n="${esc(n)}" data-k="${k}"${id?` data-id="${esc(id)}"`:''} aria-label="How to do ${esc(n)}">${ICON.info}</button></li>`;
  const h=mine.map(l=>row(l.name,l.kind,'','')).join('')+sug.map(x=>row(x.name,libKind(x),x.id,'from the exercise library')).join('');
  return h?`<ul class="list">${h}</ul>`:'<p class="mut" style="font-size:13px">No matches.</p>'}
 function useTpl(t){
@@ -905,7 +906,7 @@ const A={
  npair:()=>{SH.pair=SH.pair===false;$('#addRes').innerHTML=addRes()},
  addSet:b=>{const[,e]=findEx(b.dataset.id);startSet(e)},
  editSet:b=>{const[,e]=findEx(b.dataset.id);startSet(e,b.dataset.s)},
- close:()=>closeSheet(),
+ close:()=>{if(SH&&SH.kind==='guide'&&SH.prev){const pv=SH.prev;openSheet(pv.kind,pv);return}closeSheet()},
  reps:b=>{const p=P(b);p.r=Math.max(1,(+p.r||0)+ +b.dataset.n);renderSheet()},
  pp:b=>{const p=P(b);p.w.p=Math.max(0,(+p.w.p||0)+ +b.dataset.n);renderSheet()},
  mini:b=>{const p=P(b);p.w.mini=!p.w.mini;renderSheet()},
@@ -930,8 +931,15 @@ const A={
  guide:b=>{const n=b.dataset.n;openGuide(n,library().some(l=>key(l.name)===key(n))?n:null)},
  guideQ:()=>{const n=(SH.q||'').trim();if(!n){toast('Type an exercise name first');$('#q').focus();return}openGuide(n,library().some(l=>key(l.name)===key(n))?n:null)},
  pickLib:b=>{const x=EXBY.get(b.dataset.id);if(!x)return;const nm=b.dataset.n||x.name,kd=b.dataset.k||libKind(x);D.guide[key(nm)]=x.id;GC.clear();addEx({name:nm,kind:kd,side:kd==='plates'&&/press|squat|sled/i.test(nm),pair:kd==='db'&&!/one[- ]arm|single|alternate|incline row|supported/i.test(nm),note:''})},
- guideId:b=>{const x=EXBY.get(b.dataset.id);if(x)openSheet('guide',{q:b.dataset.n||x.name,gq:b.dataset.n||x.name,ctx:null,id:x.id,addName:b.dataset.n||null,addKind:b.dataset.k||null})},
- gAdd:()=>{const x=EXBY.get(SH.id);if(!x)return;const nm=SH.ctx||SH.addName||x.name,s=sess(V.date);
+ guideId:b=>{const x=EXBY.get(b.dataset.id);if(x)openSheet('guide',{q:b.dataset.n||x.name,gq:b.dataset.n||x.name,ctx:null,id:x.id,addName:b.dataset.n||null,addKind:b.dataset.k||null,prev:prevSH()})},
+ guideT:b=>{const n=b.dataset.n,id=b.dataset.id||null;openGuide(n,null,{addName:n,addKind:b.dataset.k||null,...(id?{id}:{})})},
+ gAdd:()=>{const x=EXBY.get(SH.id);if(!x)return;const nm=SH.ctx||SH.addName||x.name;
+  if(SH.prev&&SH.prev.kind==='tpl'){const pv=SH.prev,tt=pv.t;if(tt.ex.some(e=>key(e.name)===key(nm))){toast(`${nm} is already in this template`);return}
+   const l=library().find(e=>key(e.name)===key(nm)),kd=l?l.kind:(SH.addKind||libKind(x));
+   tt.ex.push(l?{name:l.name,kind:l.kind,side:!!l.side,pair:!!l.pair,note:l.note||'',...(l.ph?{ph:l.ph}:{})}:{name:nm,kind:kd,side:kd==='plates'&&/press|squat|sled/i.test(nm),pair:kd==='db'&&!/one[- ]arm|single|alternate|incline row|supported/i.test(nm),note:''});
+   if(!D.guide[key(nm)]){D.guide[key(nm)]=x.id;GC.clear();save()}
+   pv.tq='';openSheet('tpl',pv);toast(`Added ${nm} to the template`);return}
+  const s=sess(V.date);
   if(s&&s.ex.some(e=>key(e.name)===key(nm))){toast(`${nm} is already on ${V.date===today()?'today':nice(V.date)}`);return}
   const l=library().find(e=>key(e.name)===key(nm)),kd=l?l.kind:(SH.addKind||libKind(x));
   if(!D.guide[key(nm)]){D.guide[key(nm)]=x.id;GC.clear()}
