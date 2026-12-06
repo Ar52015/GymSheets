@@ -104,6 +104,8 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .trow{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px 36px;gap:6px;align-items:center;padding:6px 6px 6px 10px;background:var(--sf)}
 .trow small{display:block;font-size:12px;color:var(--mut)}
 .trow b{font-weight:500}
+.tplan{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);padding-top:4px}
+.tplan input{width:56px;height:34px;border:1px solid var(--ln);border-radius:7px;background:var(--bg);text-align:center;font-size:16px;font-weight:600}
 .pl li b.prb{display:inline-block;color:#fff;font-size:10px;margin:0 0 0 6px}
 .prb{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;vertical-align:2px;letter-spacing:.02em}
 .qrow{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:6px;align-items:start}
@@ -342,7 +344,7 @@ function sanitize(j){
  const K=Object.keys(KINDS),okId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(v)?v:uid(),isD=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{},str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
  const cw=pw=>{pw=obj(pw);const w={};for(const f of['min','km','spd','inc','lvl','hold'])if(f in pw)w[f]=pw[f]==null||pw[f]===''||!isFinite(+pw[f])?null:Math.max(0,+pw[f]);if('kg'in pw)w.kg=pw.kg==null||pw.kg===''||!isFinite(+pw.kg)?null:Math.max(0,+pw.kg);if('p'in pw)w.p=Math.max(0,parseInt(pw.p)||0);if(pw.mini)w.mini=true;if('base'in pw)w.base=pw.base==='machine'?'machine':'rod';if(Array.isArray(pw.pl))w.pl=pw.pl.map(Number).filter(v=>isFinite(v)&&v>0);return w};
- const cx=e=>({name:str(e.name,80).trim(),kind:K.includes(e.kind)?e.kind:'kg',side:!!e.side,pair:!!e.pair,note:str(e.note,200),...(['pre','post'].includes(e.ph)?{ph:e.ph}:{})});
+ const cx=e=>({name:str(e.name,80).trim(),kind:K.includes(e.kind)?e.kind:'kg',side:!!e.side,pair:!!e.pair,note:str(e.note,200),...(['pre','post'].includes(e.ph)?{ph:e.ph}:{}),...(e.plan&&typeof e.plan==='object'?{plan:Object.fromEntries(['n','r','min'].filter(k=>isFinite(+e.plan[k])&&+e.plan[k]>0).map(k=>[k,+e.plan[k]]))}:{})});
  const sessions=[];
  for(const s of j.sessions){if(!s||!isD(s.date)||!Array.isArray(s.ex))continue;const ex=[];
   for(const e of s.ex){if(!e||typeof e.name!=='string'||!e.name.trim())continue;const sets=[];
@@ -522,7 +524,7 @@ function logView(){
  const card=e=>{const[ls,le]=lastTime(e.name,V.date);return`<section class="ex">
   <div class="exh"><h3 class="disp">${esc(e.name)}${e.note?`<small>${esc(e.note)}</small>`:''}</h3><button class="ib" data-a="guide" data-n="${esc(e.name)}" aria-label="How to do ${esc(e.name)}">${ICON.info}</button><button class="ib" data-a="exMenu" data-id="${e.id}" aria-label="Exercise options">${ICON.more}</button></div>
   ${le&&!e.tgt?`<div class="last">Last time, ${esc(short(ls.date))}: <b>${esc(le.sets.map(x=>setPlain(le,x)).join(', '))}</b></div>`:''}
-  <ul class="sets">${e.sets.map((x,i)=>`<li><button class="set" data-a="editSet" data-id="${e.id}" data-s="${x.id}"><span class="n">${i+1}</span><span class="t">${setHtml(e,x)}${PRS.has(x.id)?'<b class="prb">PR</b>':''}</span></button></li>`).join('')}${e.tgt&&le?le.sets.slice(e.sets.length).map((x,j)=>`<li class="gl"><button class="set ghost" data-a="addSet" data-id="${e.id}" aria-label="Edit and log set ${e.sets.length+j+1}"><span class="n">${e.sets.length+j+1}</span><span class="t">${setHtml(le,x)}</span></button>${j===0?`<button class="okb" data-a="ghostOk" data-id="${e.id}" aria-label="Log set ${e.sets.length+1} as shown">${ICON.check}</button>`:'<span></span>'}</li>`).join(''):''}</ul>
+  <ul class="sets">${e.sets.map((x,i)=>`<li><button class="set" data-a="editSet" data-id="${e.id}" data-s="${x.id}"><span class="n">${i+1}</span><span class="t">${setHtml(e,x)}${PRS.has(x.id)?'<b class="prb">PR</b>':''}</span></button></li>`).join('')}${e.tgt?tgtSets(e).slice(e.sets.length).map((x,j)=>`<li class="gl"><button class="set ghost" data-a="addSet" data-id="${e.id}" aria-label="Edit and log set ${e.sets.length+j+1}"><span class="n">${e.sets.length+j+1}</span><span class="t">${setHtml(e,x)}</span></button>${j===0?`<button class="okb" data-a="ghostOk" data-id="${e.id}" aria-label="Log set ${e.sets.length+1} as shown">${ICON.check}</button>`:'<span></span>'}</li>`).join(''):''}</ul>
   <button class="addset" data-a="addSet" data-id="${e.id}">${ICON.plus} ${e.kind==='cardio'?'Add cardio':'Add set'}</button></section>`};
  const grp=[['pre','Warm-up'],['','Workout'],['post','Cool-down']].map(([g,l])=>[l,s.ex.filter(e=>(e.ph||'')===g)]).filter(x=>x[1].length);
  if(showCal()){const k=dayKcal(s),m=dayMin(s);if(k&&k[1]>=1)h+=`<p class="kcal">Burn estimate: about <b>${kcalTxt(k)}</b> · ${Math.round(m[0])}–${Math.round(m[1])} min</p>`}
@@ -735,7 +737,7 @@ function startSet(e,setId){
  let parts;
  if(setId){parts=clone(e.sets.find(x=>x.id===setId).parts)}
  else{const i=e.sets.length;const[,le]=lastTime(e.name,V.date);
-  const src=le&&le.sets[i]?le.sets[i]:e.sets[i-1]||(le&&le.sets[le.sets.length-1]);
+  const T=e.tgt?tgtSets(e):(le?le.sets:[]);const src=T[i]||e.sets[i-1]||T[T.length-1];
   parts=src?clone(src.parts).map(p=>({r:p.r,w:p.w})):[{r:e.kind==='bw'?15:e.kind==='cardio'?1:10,w:defW(e)}];
   parts=parts.slice(0,1)}
  openSheet('set',{exId:e.id,setId,parts});
@@ -836,7 +838,7 @@ function tplSheet(){
  <label class="lab" for="tname">Name</label><input class="inp" id="tname" value="${esc(t.name)}" placeholder="e.g. Pull A, Shoulders &amp; abs" autocomplete="off" style="margin-bottom:8px">
  <button class="tg" data-a="tTgt" aria-pressed="${!!t.targets}"><span>Show last time's sets as targets (tap ✓ to log each one)</span><span></span></button>
  <h4>${t.ex.length} exercise${t.ex.length==1?'':'s'}</h4>
- ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="guideT" data-n="${esc(x.name)}" data-k="${x.kind}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button></li>`).join('')}</ul>
+ ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="guideT" data-n="${esc(x.name)}" data-k="${x.kind}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button><div class="tplan">${x.kind==='cardio'?`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sessions"><span>×</span><input inputmode="decimal" data-tp="min" data-i="${i}" value="${esc(x.plan&&x.plan.min||'')}" placeholder="–" aria-label="Minutes"><span>min</span>`:`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sets"><span>sets ×</span><input inputmode="numeric" data-tp="r" data-i="${i}" value="${esc(x.plan&&x.plan.r||'')}" placeholder="–" aria-label="Reps"><span>reps</span>`}</div></li>`).join('')}</ul>
  <label class="lab" for="tq">Add exercise</label><input class="inp" id="tq" value="${esc(SH.tq||'')}" placeholder="Search your exercises or the library" autocomplete="off" style="margin-bottom:6px"><div id="tres">${tplRes()}</div>
  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="tSave">Save template</button>${SH.isNew?'':`<button class="btn danger" data-a="tDel">${SH.confirm?'Tap again to delete':'Delete'}</button>`}</div>`;
 }
@@ -849,7 +851,7 @@ function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH
  return h?`<ul class="list">${h}</ul>`:'<p class="mut" style="font-size:13px">No matches.</p>'}
 function useTpl(t){
  const s=sess(V.date,1),have=new Set(s.ex.map(e=>key(e.name)));let n=0;
- for(const x of t.ex){if(have.has(key(x.name)))continue;const ph=x.ph||defPh(s,x.kind);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(t.targets?{tgt:1}:{})});n++}
+ for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{})});n++}
  save();render();toast(n?`Loaded ${t.name}`:`${t.name} is already here`);
 }
 function clearSheet(){
@@ -949,7 +951,7 @@ const A={
  pm:b=>{V.pm=b.dataset.m;render()},
  clearDay:()=>{const s=sess(V.date);if(s&&s.ex.length)openSheet('clear',{date:V.date})},
  clearGo:()=>{snap();const s=sess(SH.date);if(s)s.ex=[];save();closeSheet();render();scrollTo(0,0);toast('Day cleared',1)},
- saveTpl:()=>{const s=sess(V.date);if(!s||!s.ex.length)return;const ex=s.ex.map(e=>({name:e.name,kind:e.kind,side:!!e.side,pair:!!e.pair,note:e.note||'',...(e.ph?{ph:e.ph}:{})}));openSheet('tpl',{isNew:true,t:{name:'',targets:true,ex},focus:'#tname'})},
+ saveTpl:()=>{const s=sess(V.date);if(!s||!s.ex.length)return;const ex=s.ex.map(e=>{const f=e.sets[0]&&e.sets[0].parts[0];const plan=e.kind==='cardio'?(f&&+f.w.min?{n:e.sets.length,min:+f.w.min}:null):(e.sets.length?{n:e.sets.length,r:+f.r}:null);return{name:e.name,kind:e.kind,side:!!e.side,pair:!!e.pair,note:e.note||'',...(e.ph?{ph:e.ph}:{}),...(plan?{plan}:{})}});openSheet('tpl',{isNew:true,t:{name:'',targets:true,ex},focus:'#tname'})},
  editTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(t)openSheet('tpl',{t:clone(t),fromSettings:!!(SH&&SH.kind==='settings')})},
  newTpl:()=>openSheet('tpl',{isNew:true,scratch:true,fromSettings:!!(SH&&SH.kind==='settings'),t:{name:'',targets:true,ex:[]},focus:'#tname'}),
  pickTpl:()=>openSheet('tplPick',{}),
@@ -967,7 +969,7 @@ const A={
   t.u=Date.now();D.tpl=D.tpl.filter(x=>x.id!==t.id);D.tpl.push(t);D.tpl.sort((x,y)=>x.name.localeCompare(y.name));delete D.tdel[t.id];
   save();if(SH.fromSettings){openSheet('settings',{})}else closeSheet();render();toast(`Saved ${t.name}`)},
  tDel:()=>{if(!SH.confirm){SH.t.name=$('#tname').value;SH.confirm=1;renderSheet();return}snap();D.tpl=D.tpl.filter(x=>x.id!==SH.t.id);D.tdel[SH.t.id]=Date.now();{let pc=false;const days={...D.plan.days};for(const[d,id]of Object.entries(days))if(id===SH.t.id){delete days[d];pc=true}if(pc){D.plan.days=days;D.plan.u=Date.now()}}save();if(SH.fromSettings){openSheet('settings',{})}else closeSheet();render();toast('Template deleted',1)},
- ghostOk:b=>{const[,e]=findEx(b.dataset.id);const[,le]=lastTime(e.name,V.date);const x=le&&le.sets[e.sets.length];if(!x)return;const nid=uid();e.sets.push({id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w})),at:Date.now()});/* REST TIMER: startRest(); */save();render();checkPR(e,nid)},
+ ghostOk:b=>{const[,e]=findEx(b.dataset.id);const x=tgtSets(e)[e.sets.length];if(!x)return;const nid=uid();e.sets.push({id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w})),at:Date.now()});/* REST TIMER: startRest(); */save();render();checkPR(e,nid)},
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);save();closeSheet();render();toast('Exercise deleted',1)},
  undo:()=>{if(!undoSnap)return;if(ver!==undoVer){undoSnap=null;$('#toast').hidden=true;toast("Can't undo after other changes");return}D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
  copy:b=>copyText(sessText(sess(b.dataset.d))),
@@ -999,6 +1001,13 @@ const A={
  driveOff:()=>{try{tok&&window.google?.accounts?.oauth2?.revoke(tok.t)}catch(e){}tok=null;localStorage.removeItem('gymsheet.tok');C.on=0;C.dirty=0;saveC();setSync();render();toast('Disconnected. Your Drive file is kept.')},
  restStop:()=>stopRest()
 };
+function tgtSets(e){const[,le]=lastTime(e.name,V.date),pl=e.plan;
+ if(pl&&(+pl.n||+pl.r||+pl.min)){const n=Math.max(1,+pl.n||(le?le.sets.length:1)),out=[];
+  for(let i=0;i<n;i++){const base=le&&(le.sets[i]||le.sets[le.sets.length-1]),w=base?clone(base.parts[0].w):defW(e);
+   if(e.kind==='cardio'){if(+pl.min)w.min=+pl.min;out.push({parts:[{r:1,w}]})}
+   else out.push({parts:[{r:+pl.r||(base?base.parts[0].r:10),w}]})}
+  return out}
+ return le?le.sets:[]}
 const defPh=(s,k)=>CS(k)?(s.ex.some(x=>!CS(x.kind))?'post':'pre'):undefined;
 function addEx(t){const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};const ph=t.ph||defPh(s,t.kind);if(ph)e.ph=ph;s.ex.push(e);save();render();startSet(e)}
 async function copyText(t){if(AND){AND.copy(t);toast('Copied as text');return}try{await navigator.clipboard.writeText(t);toast('Copied as text')}catch(err){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Could not copy')}a.remove()}}
@@ -1020,6 +1029,7 @@ $('#sheet').addEventListener('click',ev=>{if(ev.target.id==='sheet')closeSheet()
 document.addEventListener('input',ev=>{const t=ev.target;
  if(t.id==='q'){SH.q=t.value;$('#addRes').innerHTML=addRes();return}
  if(t.id==='nnote'){SH.note=t.value;return}
+ if(t.dataset&&t.dataset.tp&&SH&&SH.kind==='tpl'){const x=SH.t.ex[+t.dataset.i];if(x){const v=t.value.replace(',','.').trim();x.plan={...(x.plan||{})};if(v&&isFinite(+v)&&+v>0)x.plan[t.dataset.tp]=+v;else delete x.plan[t.dataset.tp];if(!Object.keys(x.plan).length)delete x.plan}return}
  if(t.id==='tq'){SH.tq=t.value;$('#tres').innerHTML=tplRes();return}
  if(t.id==='gq'){SH.gq=t.value;$('#gres').innerHTML=guideRes();return}
  if(t.dataset.f&&SH?.parts){const p=SH.parts[+t.dataset.i];const f=t.dataset.f;
