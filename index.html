@@ -105,6 +105,8 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .trow small{display:block;font-size:12px;color:var(--mut)}
 .trow b{font-weight:500}
 .tplan{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);padding-top:4px}
+.tplan{flex-wrap:wrap}
+.sidechip{min-height:34px;padding:0 10px;font-size:13px;margin-left:auto}
 .tplan input{width:56px;height:34px;border:1px solid var(--ln);border-radius:7px;background:var(--bg);text-align:center;font-size:16px;font-weight:600}
 .pl li b.prb{display:inline-block;color:#fff;font-size:10px;margin:0 0 0 6px}
 .prb{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:var(--acc);color:#fff;font-size:10px;font-weight:700;line-height:16px;vertical-align:2px;letter-spacing:.02em}
@@ -344,7 +346,7 @@ function sanitize(j){
  const K=Object.keys(KINDS),okId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(v)?v:uid(),isD=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{},str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
  const cw=pw=>{pw=obj(pw);const w={};for(const f of['min','km','spd','inc','lvl','hold'])if(f in pw)w[f]=pw[f]==null||pw[f]===''||!isFinite(+pw[f])?null:Math.max(0,+pw[f]);if('kg'in pw)w.kg=pw.kg==null||pw.kg===''||!isFinite(+pw.kg)?null:Math.max(0,+pw.kg);if('p'in pw)w.p=Math.max(0,parseInt(pw.p)||0);if(pw.mini)w.mini=true;if('base'in pw)w.base=pw.base==='machine'?'machine':'rod';if(Array.isArray(pw.pl))w.pl=pw.pl.map(Number).filter(v=>isFinite(v)&&v>0);return w};
- const cx=e=>({name:str(e.name,80).trim(),kind:K.includes(e.kind)?e.kind:'kg',side:!!e.side,pair:!!e.pair,note:str(e.note,200),...(['pre','post'].includes(e.ph)?{ph:e.ph}:{}),...(e.plan&&typeof e.plan==='object'?{plan:Object.fromEntries(['n','r','min'].filter(k=>isFinite(+e.plan[k])&&+e.plan[k]>0).map(k=>[k,+e.plan[k]]))}:{})});
+ const cx=e=>({name:str(e.name,80).trim(),kind:K.includes(e.kind)?e.kind:'kg',side:!!e.side,pair:!!e.pair,note:str(e.note,200),...(['pre','post'].includes(e.ph)?{ph:e.ph}:{}),...(e.plan&&typeof e.plan==='object'?{plan:Object.fromEntries(['n','r','min','hold'].filter(k=>isFinite(+e.plan[k])&&+e.plan[k]>0).map(k=>[k,+e.plan[k]]))}:{})});
  const sessions=[];
  for(const s of j.sessions){if(!s||!isD(s.date)||!Array.isArray(s.ex))continue;const ex=[];
   for(const e of s.ex){if(!e||typeof e.name!=='string'||!e.name.trim())continue;const sets=[];
@@ -392,12 +394,13 @@ function loadTxt(e,w,exp){w=w||{};switch(e.kind){
  case'cardio':return cardioTxt(w);
  case'stretch':return w.hold?`${num(w.hold)}s hold`:'';
  default:return exp?'':'bodyweight'}}
-const partExp=(e,p)=>{if(e.kind==='cardio')return cardioTxt(p.w)+(p.n?`, ${p.n}`:'');const l=loadTxt(e,p.w,1);return`1*${p.r}`+(l?` - ${l}`:'')+(p.n?`, ${p.n}`:'')};
+const strTxt=(e,p)=>{const w=p.w||{},a=[];if(!(w.hold&&(+p.r||1)===1))a.push(`${p.r} reps`);if(w.hold)a.push(`${num(w.hold)}s hold`);if(e.side)a.push('each side');return a.join(' · ')};
+const partExp=(e,p)=>{if(e.kind==='cardio')return cardioTxt(p.w)+(p.n?`, ${p.n}`:'');if(e.kind==='stretch')return strTxt(e,p)+(p.n?`, ${p.n}`:'');const l=loadTxt(e,p.w,1);return`1*${p.r}`+(l?` - ${l}`:'')+(p.n?`, ${p.n}`:'')};
 const setExp=(e,s)=>s.parts.map(p=>partExp(e,p)).join('; ');
 const sessText=s=>`Gymsheet - ${short(s.date)}\n\n`+s.ex.map(e=>`${e.name}${e.note?` (${e.note})`:''}\n`+e.sets.map(x=>setExp(e,x)).join('\n')).join('\n\n');
-const partHtml=(e,p)=>{const nt=p.n?` <em>${esc(p.n)}</em>`:'';if(e.kind==='cardio'){const a=cardioTxt(p.w).split(' · ');return`<b>${esc(a[0])}</b>${a.length>1?' · '+esc(a.slice(1).join(' · ')):''}${nt}`}if(e.kind==='stretch')return`<b>${esc(p.r)}</b> reps${p.w&&p.w.hold?` · ${esc(num(p.w.hold))}s hold`:''}${nt}`;return`<b>${esc(p.r)}</b> × ${esc(loadTxt(e,p.w))}${nt}`};
+const partHtml=(e,p)=>{const nt=p.n?` <em>${esc(p.n)}</em>`:'';if(e.kind==='cardio'){const a=cardioTxt(p.w).split(' · ');return`<b>${esc(a[0])}</b>${a.length>1?' · '+esc(a.slice(1).join(' · ')):''}${nt}`}if(e.kind==='stretch'){const a=strTxt(e,p).split(' · ');return`<b>${esc(a[0])}</b>${a.length>1?' · '+esc(a.slice(1).join(' · ')):''}${nt}`}return`<b>${esc(p.r)}</b> × ${esc(loadTxt(e,p.w))}${nt}`};
 const setHtml=(e,s)=>s.parts.map(p=>partHtml(e,p)).join('<span class="dr">→</span>');
-const setPlain=(e,s)=>s.parts.map(p=>e.kind==='cardio'?cardioTxt(p.w):e.kind==='stretch'?`${p.r} reps${p.w&&p.w.hold?` · ${num(p.w.hold)}s hold`:''}`:`${p.r}×${loadTxt(e,p.w)}`).join(' → ');
+const setPlain=(e,s)=>s.parts.map(p=>e.kind==='cardio'?cardioTxt(p.w):e.kind==='stretch'?strTxt(e,p):`${p.r}×${loadTxt(e,p.w)}`).join(' → ');
 
 function metric(e,p){const w=p.w||{};switch(e.kind){
  case'stack':return(w.p||0)+(w.mini?.5:0);
@@ -624,7 +627,7 @@ function metC(name,w){const n=String(name).toLowerCase();let spd=+w.spd||0;if(!s
  return[lo,hi]}
 function kcalPart(e,p){const kg=BW();if(!kg)return null;const w=p.w||{};
  if(e.kind==='cardio'){const m=+w.min||0;const[a,b]=metC(e.name,w);return[a*kg*m/60,b*kg*m/60]}
- if(e.kind==='stretch'){const r=+p.r||1,sec=(w.hold?r*(+w.hold):r*4)+30;return[2.3*kg*sec/3600,2.8*kg*sec/3600]}
+ if(e.kind==='stretch'){const r=+p.r||1,sec=(w.hold?r*(+w.hold):r*4)*(e.side?2:1)+30;return[2.3*kg*sec/3600,2.8*kg*sec/3600]}
  return null}
 function strengthMin(s){const sets=s.ex.filter(e=>!CS(e.kind)).flatMap(e=>e.sets);const n=sets.length;if(!n)return[0,0];
  const ts=sets.map(x=>x.at).filter(t=>t&&ymd(new Date(t))===s.date).sort((a,b)=>a-b);
@@ -759,7 +762,7 @@ function plateFig(e,w){
  if(e.kind==='cardio')return`<svg viewBox="0 0 ${W} ${H}"><path d="M20 70h70l14-34 20 68 18-50 12 16h146" fill="none" stroke="var(--acc)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
  return`<svg viewBox="0 0 ${W} ${H}"><circle cx="160" cy="40" r="14" fill="var(--ink)"/><path d="M160 56v34M136 70h48M160 90l-18 30M160 90l18 30" stroke="var(--ink)" stroke-width="8" stroke-linecap="round" fill="none"/></svg>`;
 }
-function capTxt(e,w){if(e.kind==='cardio'){const k=kcalPart(e,{w,r:1});return cardioTxt(w)+(k&&C.cal!==false?` · about ${kcalTxt(k)}`:BW()?'':' · set your weight in Settings for calories')}if(e.kind==='stretch')return'Stretch / mobility';const m=metric(e,{w,r:0});if(e.kind==='plates')return`${loadTxt(e,w)}${m?` · ${num(m)}kg added`:''}`;if(e.kind==='db')return loadTxt(e,w)+(e.pair&&w.kg?` · ${num(w.kg*2)}kg total`:'');if(e.kind==='bw')return'Bodyweight';return loadTxt(e,w)}
+function capTxt(e,w){if(e.kind==='stretch')return strTxt(e,{r:SH&&SH.parts?SH.parts[0].r:1,w});if(e.kind==='cardio'){const k=kcalPart(e,{w,r:1});return cardioTxt(w)+(k&&C.cal!==false?` · about ${kcalTxt(k)}`:BW()?'':' · set your weight in Settings for calories')}if(e.kind==='stretch')return'Stretch / mobility';const m=metric(e,{w,r:0});if(e.kind==='plates')return`${loadTxt(e,w)}${m?` · ${num(m)}kg added`:''}`;if(e.kind==='db')return loadTxt(e,w)+(e.pair&&w.kg?` · ${num(w.kg*2)}kg total`:'');if(e.kind==='bw')return'Bodyweight';return loadTxt(e,w)}
 function setSheet(){
  const[,e]=findEx(SH.exId);const ps=SH.parts;
  let h=`<div class="ph"><h3 class="disp">${esc(e.name)}</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>`;
@@ -773,7 +776,7 @@ function setSheet(){
    ${i===0?`<button class="tg" data-a="side" aria-pressed="${!!e.side}"><span>Each side</span><span></span></button>`:''}`;
   const mini=(f,l,u,st)=>`<div class="mini"><label for="c${f}${i}">${l}${u?` <span>${u}</span>`:''}</label><div class="mstep"><button data-a="cv" data-i="${i}" data-f="${f}" data-n="-${st}" aria-label="Less ${l}">−</button><input id="c${f}${i}" inputmode="decimal" value="${esc(w[f]??'')}" placeholder="–" data-f="${f}" data-i="${i}"><button data-a="cv" data-i="${i}" data-f="${f}" data-n="${st}" aria-label="More ${l}">+</button></div></div>`;
   if(e.kind==='cardio')L=`<div class="step"><button data-a="cv" data-i="${i}" data-f="min" data-n="-1" aria-label="1 minute less">−</button><input inputmode="decimal" value="${esc(w.min??'')}" placeholder="?" data-f="min" data-i="${i}" aria-label="Minutes"><button data-a="cv" data-i="${i}" data-f="min" data-n="1" aria-label="1 minute more">+</button></div><div class="sub">minutes</div><div class="cgrid">${mini('spd','Speed','km/h',0.5)}${mini('inc','Incline','%',0.5)}${mini('km','Distance','km',0.5)}${mini('lvl','Level','',1)}</div><div class="sub" style="margin-top:4px">All optional. Speed and incline sharpen the calorie estimate.</div>`;
-  if(e.kind==='stretch')L=`<div class="cgrid">${mini('hold','Hold','seconds, optional',5)}</div>`;
+  if(e.kind==='stretch')L=`<div class="cgrid">${mini('hold','Hold','seconds, optional',5)}</div>${i===0?`<button class="tg" data-a="side" aria-pressed="${!!e.side}"><span>Each side (×2)</span><span></span></button>`:''}`;
   if(e.kind==='db'||e.kind==='kg')L=`<div class="step"><button data-a="kg" data-i="${i}" data-n="-2.5" aria-label="Lighter">−</button><input inputmode="decimal" value="${esc(w.kg??'')}" placeholder="?" data-f="kg" data-i="${i}" aria-label="Kilograms"><button data-a="kg" data-i="${i}" data-n="2.5" aria-label="Heavier">+</button></div><div class="sub">kg${e.kind==='db'&&e.pair?' per dumbbell':''}</div>${e.kind==='db'&&i===0?`<button class="tg" data-a="pair" aria-pressed="${!!e.pair}"><span>Pair (× 2)</span><span></span></button>`:''}`;
   return`<div class="part"><div class="lbl"><span>${i?'Drop / split '+i:e.kind==='cardio'?'Time':'Reps'}</span>${i?`<button class="danger" data-a="rmPart" data-i="${i}" style="font-weight:700;padding:6px">Remove</button>`:''}</div>
   ${e.kind==='cardio'?'':`<div class="step"><button data-a="reps" data-i="${i}" data-n="-1" aria-label="Fewer reps">−</button><input inputmode="numeric" value="${esc(p.r)}" data-f="r" data-i="${i}" aria-label="Reps"><button data-a="reps" data-i="${i}" data-n="1" aria-label="More reps">+</button></div>
@@ -838,7 +841,7 @@ function tplSheet(){
  <label class="lab" for="tname">Name</label><input class="inp" id="tname" value="${esc(t.name)}" placeholder="e.g. Pull A, Shoulders &amp; abs" autocomplete="off" style="margin-bottom:8px">
  <button class="tg" data-a="tTgt" aria-pressed="${!!t.targets}"><span>Show last time's sets as targets (tap ✓ to log each one)</span><span></span></button>
  <h4>${t.ex.length} exercise${t.ex.length==1?'':'s'}</h4>
- ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="guideT" data-n="${esc(x.name)}" data-k="${x.kind}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button><div class="tplan">${x.kind==='cardio'?`<input inputmode="decimal" data-tp="min" data-i="${i}" value="${esc(x.plan&&x.plan.min||'')}" placeholder="–" aria-label="Minutes"><span>min</span>`:`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sets"><span>sets ×</span><input inputmode="numeric" data-tp="r" data-i="${i}" value="${esc(x.plan&&x.plan.r||'')}" placeholder="–" aria-label="Reps"><span>reps</span>`}</div></li>`).join('')}</ul>
+ ${t.ex.length?'':'<p class="mut" style="font-size:13px;margin:0 0 8px">No exercises yet. Add some below.</p>'}<ul class="list">${t.ex.map((x,i)=>`<li class="trow"><span><b>${esc(x.name)}</b><small>${esc(KINDS[x.kind]?.t||'')}${x.note?' · '+esc(x.note):''}</small></span><button class="ib" data-a="guideT" data-n="${esc(x.name)}" data-k="${x.kind}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button><button class="ib" data-a="tUp" data-i="${i}" aria-label="Move up"${i?'':' disabled'}>${ICON.up}</button><button class="ib" data-a="tRm" data-i="${i}" aria-label="Remove ${esc(x.name)}">${ICON.x}</button><div class="tplan">${x.kind==='cardio'?`<input inputmode="decimal" data-tp="min" data-i="${i}" value="${esc(x.plan&&x.plan.min||'')}" placeholder="–" aria-label="Minutes"><span>min</span>`:x.kind==='stretch'?`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sets"><span>×</span><input inputmode="numeric" data-tp="r" data-i="${i}" value="${esc(x.plan&&x.plan.r||'')}" placeholder="–" aria-label="Reps"><span>reps</span><input inputmode="numeric" data-tp="hold" data-i="${i}" value="${esc(x.plan&&x.plan.hold||'')}" placeholder="–" aria-label="Hold seconds"><span>s hold</span><button class="chip sidechip" data-a="tSide" data-i="${i}" aria-pressed="${!!x.side}">×2 sides</button>`:`<input inputmode="numeric" data-tp="n" data-i="${i}" value="${esc(x.plan&&x.plan.n||'')}" placeholder="–" aria-label="Sets"><span>sets ×</span><input inputmode="numeric" data-tp="r" data-i="${i}" value="${esc(x.plan&&x.plan.r||'')}" placeholder="–" aria-label="Reps"><span>reps</span>`}</div></li>`).join('')}</ul>
  <label class="lab" for="tq">Add exercise</label><input class="inp" id="tq" value="${esc(SH.tq||'')}" placeholder="Search your exercises or the library" autocomplete="off" style="margin-bottom:6px"><div id="tres">${tplRes()}</div>
  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="tSave">Save template</button>${SH.isNew?'':`<button class="btn danger" data-a="tDel">${SH.confirm?'Tap again to delete':'Delete'}</button>`}</div>`;
 }
@@ -851,7 +854,7 @@ function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH
  return h?`<ul class="list">${h}</ul>`:'<p class="mut" style="font-size:13px">No matches.</p>'}
 function useTpl(t){
  const s=sess(V.date,1),have=new Set(s.ex.map(e=>key(e.name)));let n=0;
- for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{})});n++}
+ for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min||+x.plan.hold);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{})});n++}
  save();render();toast(n?`Loaded ${t.name}`:`${t.name} is already here`);
 }
 function clearSheet(){
@@ -951,7 +954,7 @@ const A={
  pm:b=>{V.pm=b.dataset.m;render()},
  clearDay:()=>{const s=sess(V.date);if(s&&s.ex.length)openSheet('clear',{date:V.date})},
  clearGo:()=>{snap();const s=sess(SH.date);if(s)s.ex=[];save();closeSheet();render();scrollTo(0,0);toast('Day cleared',1)},
- saveTpl:()=>{const s=sess(V.date);if(!s||!s.ex.length)return;const ex=s.ex.map(e=>{const f=e.sets[0]&&e.sets[0].parts[0];const plan=e.kind==='cardio'?(f&&+f.w.min?{min:+f.w.min}:null):(e.sets.length?{n:e.sets.length,r:+f.r}:null);return{name:e.name,kind:e.kind,side:!!e.side,pair:!!e.pair,note:e.note||'',...(e.ph?{ph:e.ph}:{}),...(plan?{plan}:{})}});openSheet('tpl',{isNew:true,t:{name:'',targets:true,ex},focus:'#tname'})},
+ saveTpl:()=>{const s=sess(V.date);if(!s||!s.ex.length)return;const ex=s.ex.map(e=>{const f=e.sets[0]&&e.sets[0].parts[0];const plan=e.kind==='cardio'?(f&&+f.w.min?{min:+f.w.min}:null):(e.sets.length?{n:e.sets.length,r:+f.r,...(e.kind==='stretch'&&+f.w.hold?{hold:+f.w.hold}:{})}:null);return{name:e.name,kind:e.kind,side:!!e.side,pair:!!e.pair,note:e.note||'',...(e.ph?{ph:e.ph}:{}),...(plan?{plan}:{})}});openSheet('tpl',{isNew:true,t:{name:'',targets:true,ex},focus:'#tname'})},
  editTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(t)openSheet('tpl',{t:clone(t),fromSettings:!!(SH&&SH.kind==='settings')})},
  newTpl:()=>openSheet('tpl',{isNew:true,scratch:true,fromSettings:!!(SH&&SH.kind==='settings'),t:{name:'',targets:true,ex:[]},focus:'#tname'}),
  pickTpl:()=>openSheet('tplPick',{}),
@@ -962,6 +965,7 @@ const A={
  useTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(!t)return;if(SH)closeSheet();useTpl(t)},
  tTgt:()=>{SH.t.name=$('#tname').value;SH.t.targets=!SH.t.targets;renderSheet()},
  tUp:b=>{SH.t.name=$('#tname').value;const i=+b.dataset.i,a=SH.t.ex;if(i<1)return;[a[i-1],a[i]]=[a[i],a[i-1]];renderSheet()},
+ tSide:b=>{SH.t.name=$('#tname').value;const x=SH.t.ex[+b.dataset.i];x.side=!x.side;renderSheet()},
  tRm:b=>{SH.t.name=$('#tname').value;SH.t.ex.splice(+b.dataset.i,1);renderSheet()},
  tSave:()=>{const t=SH.t;t.name=$('#tname').value.trim();if(!t.name){toast('Give the template a name');$('#tname').focus();return}if(!t.ex.length){toast('Add at least one exercise');return}
   const same=D.tpl.find(x=>key(x.name)===key(t.name)&&x.id!==t.id);
@@ -1002,10 +1006,10 @@ const A={
  restStop:()=>stopRest()
 };
 function tgtSets(e){const[,le]=lastTime(e.name,V.date),pl=e.plan;
- if(pl&&(+pl.n||+pl.r||+pl.min)){const n=e.kind==='cardio'?1:Math.max(1,+pl.n||(le?le.sets.length:1)),out=[];
+ if(pl&&(+pl.n||+pl.r||+pl.min||+pl.hold)){const n=e.kind==='cardio'?1:Math.max(1,+pl.n||(le?le.sets.length:1)),out=[];
   for(let i=0;i<n;i++){const base=le&&(le.sets[i]||le.sets[le.sets.length-1]),w=base?clone(base.parts[0].w):defW(e);
    if(e.kind==='cardio'){if(+pl.min)w.min=+pl.min;out.push({parts:[{r:1,w}]})}
-   else out.push({parts:[{r:+pl.r||(base?base.parts[0].r:10),w}]})}
+   else{if(e.kind==='stretch'&&+pl.hold)w.hold=+pl.hold;out.push({parts:[{r:+pl.r||(e.kind==='stretch'&&+pl.hold?1:(base?base.parts[0].r:10)),w}]})}}
   return out}
  return le?le.sets:[]}
 const defPh=(s,k)=>CS(k)?(s.ex.some(x=>!CS(x.kind))?'post':'pre'):undefined;
