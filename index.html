@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Offline gym workout log">
@@ -50,7 +50,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 .day i{width:5px;height:5px;border-radius:50%}
 .day.has i{background:var(--acc)}
 .day.today b{color:var(--acc)}
-.day.sel{border-color:var(--acc);background:var(--accs);color:var(--ink)}
+.day.cur{border-color:var(--acc);background:var(--accs);color:var(--ink)}
 .dateline{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:12px 0 8px}
 .dateline h2{margin:0;font-size:17px}
 .dateline .mut{font-size:13px}
@@ -278,6 +278,28 @@ h4{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--mut)}
 .pl li{padding:8px 10px;font-size:13px;background:var(--sf)}
 .pl li+li{border-top:1px solid var(--ln)}
 .pl li b{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:1px}
+/* Calmer surfaces: outlines only where they carry meaning */
+.kb .tabs,.kb .rest,.kb .toast{display:none!important}.kb .panel{max-height:100%;padding-bottom:12px}.kb .wrap{padding-bottom:24px}
+.li>span{flex:1}.li>small{flex:none}.lrow .li{padding-right:2px}
+.wk{margin-top:18px}
+.week{gap:2px}
+.week .arr,.day{border-color:transparent;background:transparent}
+.day.cur{border-color:transparent;background:var(--sf2)}
+.day.cur b{color:var(--acc)}
+.pill,.tbtn,.gear{border-color:transparent;background:var(--sf)}
+.ex{padding:12px 14px 6px;margin-bottom:10px;border-color:transparent}
+.exh h3{font-size:16px}
+.ib{border-color:transparent;background:transparent}
+.last{border:0;background:transparent;padding:2px 0 4px;margin:2px 0 2px}
+.sets .set{border-radius:0;padding:9px 2px;border-top:1px solid var(--ln)}
+.set .t{font-variant-numeric:tabular-nums}
+.addset{border:0;border-top:1px solid var(--ln);border-radius:0;background:transparent;margin-top:0;justify-content:flex-start;padding-left:2px;color:var(--acc);font-weight:500}
+.restrow{padding:0 0 0 26px;margin:0}
+.restrow button{border:0;padding:2px 0;min-height:22px}
+.wocard{border-color:transparent}
+.panel{border-color:var(--ln)}
+.rest{border-color:transparent;background:var(--sf2)}
+.rest button{border-color:transparent;background:var(--bg)}
 </style>
 
 <script>
@@ -521,7 +543,7 @@ function renderWeek(){
  const d=pd(V.date);const mon=addDays(V.date,-((d.getDay()+6)%7));const t=today();
  const has=new Set(D.sessions.map(s=>s.date));
  let h=`<button class="arr" data-a="wk" data-n="-7" aria-label="Previous week">${ICON.l}</button>`;
- for(let i=0;i<7;i++){const s=addDays(mon,i),x=pd(s);h+=`<button class="day${s===V.date?' sel':''}${has.has(s)?' has':''}${isRest(s)?' rday':''}${s===t?' today':''}" data-a="day" data-d="${s}" aria-label="${esc(nice(s))}${has.has(s)?', workout logged':isRest(s)?', rest day':''}"><span>${WD[x.getDay()][0]}</span><b>${x.getDate()}</b><i></i></button>`}
+ for(let i=0;i<7;i++){const s=addDays(mon,i),x=pd(s);h+=`<button class="day${s===V.date?' cur':''}${has.has(s)?' has':''}${isRest(s)?' rday':''}${s===t?' today':''}" data-a="day" data-d="${s}" aria-label="${esc(nice(s))}${has.has(s)?', workout logged':isRest(s)?', rest day':''}"><span>${WD[x.getDay()][0]}</span><b>${x.getDate()}</b><i></i></button>`}
  w.innerHTML=h+`<button class="arr" data-a="wk" data-n="7" aria-label="Next week">${ICON.r}</button>`;
 }
 function logView(){
@@ -742,7 +764,7 @@ function paintChart(){
  const lab=pts.map((p,i)=>(i%ev===0||i===pts.length-1)?`<text x="${x(i)}" y="${H-10}" text-anchor="middle">${esc(short(p.date))}</text>`:'').join('');
  const dots=pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.v)}" r="${i===pts.length-1?6:4}" fill="${i===pts.length-1?'var(--acc)':'var(--sf)'}" stroke="var(--acc)" stroke-width="2.5"/>`).join('');
  const lp=pts[pts.length-1];
- s.innerHTML=g+area+`<path d="${path}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`+dots+lab+`<text x="${L}" y="16" style="font-weight:600">${MLBL[pm]}, ${esc(u)}</text>`+(pts.length==1?`<text x="${W/2}" y="${y(lp.v)-14}" text-anchor="middle">Log it again to see a trend</text>`:'');
+ s.innerHTML=g+area+`<path d="${path}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`+dots+lab+`<text x="${L}" y="16" style="font-weight:600">${MLBL[pm]}, ${esc(u)}</text>`+(pts.length==1?`<text x="${W/2}" y="${y(lp.v)-14}" text-anchor="middle" style="paint-order:stroke;stroke:var(--sf);stroke-width:6px;stroke-linejoin:round">Log it again to see a trend</text>`:'');
 }
 
 /* ---------- sheets ---------- */
@@ -1114,6 +1136,15 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='q'
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollDate();tick();setSync();if(C.on&&C.dirty&&tokOk()&&navigator.onLine)sync(false)}});
 
 window.gsToast=m=>toast(String(m));
+/* Keyboard: keep the field you're typing in visible, and hide the bottom bars while typing */
+const kbIn=e=>e&&(e.tagName==='TEXTAREA'||e.tagName==='INPUT'&&!/^(checkbox|radio|range|button|submit|file|color|time|date)$/.test(e.type));
+let kbMax=0,kbT=0;
+function kbShow(){const a=document.activeElement;if(!kbIn(a))return;clearTimeout(kbT);kbT=setTimeout(()=>{const vv=window.visualViewport,h=vv?vv.height:innerHeight,r=a.getBoundingClientRect(),top=vv?vv.offsetTop:0;if(r.top<top+60||r.bottom>top+h-24)a.scrollIntoView({block:'center',behavior:'smooth'})},120)}
+function kbChk(){const h=window.visualViewport?visualViewport.height:innerHeight;kbMax=Math.max(kbMax,h);const on=h<kbMax*.8&&kbIn(document.activeElement);document.documentElement.classList.toggle('kb',on);if(on)kbShow()}
+(window.visualViewport||window).addEventListener('resize',kbChk);addEventListener('resize',kbChk);
+document.addEventListener('focusin',e=>{if(kbIn(e.target)){kbShow();setTimeout(kbChk,350)}});
+document.addEventListener('focusout',()=>setTimeout(kbChk,100));
+kbChk();
 wkLoop();
 render();setSync();
 addEventListener('online',()=>{setSync();if(C.on&&(C.dirty||!C.last))tokOk()?sync(false):null;if(C.on)gis().catch(()=>{})});
