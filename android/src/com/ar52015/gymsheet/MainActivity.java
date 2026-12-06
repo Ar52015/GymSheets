@@ -26,10 +26,42 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> pickCallback;
     private String pendingBackup;
+    private static volatile MainActivity live;
+    private static volatile boolean front;
+    private boolean askedNotif;
+
+    static boolean isInFront() { return front; }
+
+    /** A notification button changed the timer: let the page pick it up now if it's running. */
+    static void ping() {
+        final MainActivity a = live;
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() { public void run() { if (a.web != null) a.web.evaluateJavascript("window.gsNative&&gsNative()", null); } });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        front = true;
+        if (web != null) web.evaluateJavascript("window.gsNative&&gsNative()", null);
+    }
+
+    @Override
+    protected void onPause() {
+        front = false;
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (live == this) live = null;
+        super.onDestroy();
+    }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        live = this;
         web = new WebView(this);
         setContentView(web);
         applyBars();
@@ -102,6 +134,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        // Once allowed, show the notification for a workout that is already running.
+        if (req == 3 && res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            TimerKit.refresh(getApplicationContext(), TimerKit.state(getApplicationContext()));
+    }
+
+    @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_PICK) {
@@ -141,6 +180,25 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void timer(String json) {
+            TimerKit.apply(getApplicationContext(), json);
+            if (!askedNotif && json.contains("\"on\":true") && android.os.Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                askedNotif = true;
+                runOnUiThread(new Runnable() { public void run() { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3); } });
+            }
+        }
+
+        @JavascriptInterface
+        public String takeEvents() { return TimerKit.takeEvents(getApplicationContext()); }
+
+        @JavascriptInterface
+        public void testAlert(boolean vib, boolean snd, boolean ear) { TimerKit.buzz(getApplicationContext(), vib, snd, ear); }
+
+        @JavascriptInterface
+        public boolean earphones() { return TimerKit.earphones(getApplicationContext()); }
 
         @JavascriptInterface
         public void copy(String text) {

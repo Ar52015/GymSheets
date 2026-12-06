@@ -1,0 +1,15 @@
+// GymSheets notification button and rest alarm. SPDX-License-Identifier: GPL-3.0-or-later
+package com.ar52015.gymsheet;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+public class TimerReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context c, Intent i) {
+        String a = i.getAction();
+        if (TimerKit.ACT_TOGGLE.equals(a)) TimerKit.toggle(c);
+        else if (TimerKit.ACT_ALARM.equals(a)) TimerKit.ring(c, i.getLongExtra("since", -1));
+    }
+}
