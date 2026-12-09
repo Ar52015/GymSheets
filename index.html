@@ -279,6 +279,9 @@ h4{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--mut)}
 .pl li+li{border-top:1px solid var(--ln)}
 .pl li b{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:1px}
 /* Calmer surfaces: outlines only where they carry meaning */
+.wocard.won{margin-top:6px}
+.wocard.won+.wocard.won{margin-top:0}
+.ex+.wocard.won,.ssg+.wocard.won,p+.wocard.won{margin-top:22px}
 .rested{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;padding-top:6px}
 .rested label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mut)}
 .sheet .rested{margin-bottom:4px}
@@ -415,9 +418,10 @@ function sanitize(j){
  for(const s of j.sessions){if(!s||!isD(s.date)||!Array.isArray(s.ex))continue;const ex=[];
   for(const e of s.ex){if(!e||typeof e.name!=='string'||!e.name.trim())continue;const sets=[];
    for(const x of Array.isArray(e.sets)?e.sets:[]){const parts=(Array.isArray(x&&x.parts)?x.parts:[]).filter(p=>p&&typeof p==='object').map(p=>{const o={r:Math.max(1,parseInt(p.r)||1),w:cw(p.w)};const n=str(p.n,200).trim();if(n)o.n=n;return o});if(parts.length)sets.push({id:okId(x.id),parts,...(isFinite(+x.at)&&+x.at>0?{at:+x.at}:{}),...(isFinite(+x.rest)&&+x.rest>0?{rest:Math.round(+x.rest)}:{})})}
-   ex.push({id:okId(e.id),...cx(e),sets,...(e.tgt?{tgt:1}:{})})}
-  const wo=s.wo&&isFinite(+s.wo.start)&&isFinite(+s.wo.end)&&+s.wo.end>+s.wo.start?{start:+s.wo.start,end:+s.wo.end,rest:Math.max(0,+s.wo.rest||0)}:null;
-  if(ex.length)sessions.push({date:s.date,u:+s.u||0,ex,...(wo?{wo}:{})})}
+   ex.push({id:okId(e.id),...cx(e),sets,...(e.tgt?{tgt:1}:{}),...(+e.w>1&&+e.w<10?{w:Math.round(+e.w)}:{})})}
+  const okW=w=>w&&isFinite(+w.start)&&isFinite(+w.end)&&+w.end>+w.start?{start:+w.start,end:+w.end,rest:Math.max(0,+w.rest||0)}:null;
+  const wo=okW(s.wo),wos=(Array.isArray(s.wos)?s.wos:[]).slice(0,8).map(okW).filter(Boolean);
+  if(ex.length)sessions.push({date:s.date,u:+s.u||0,ex,...(wo?{wo}:{}),...(wo&&wos.length?{wos}:{})})}
  const nums=o=>Object.fromEntries(Object.entries(obj(o)).filter(([k,v])=>typeof v==='number'&&isFinite(v)));
  const dmap=o=>Object.fromEntries(Object.entries(nums(o)).filter(([k])=>isD(k)));
  const tpl=(Array.isArray(j.tpl)?j.tpl:[]).filter(t=>t&&typeof t.name==='string'&&t.name.trim()&&Array.isArray(t.ex)).map(t=>({id:okId(t.id),name:str(t.name,60).trim(),targets:!!t.targets,u:+t.u||0,ex:t.ex.filter(x=>x&&typeof x.name==='string'&&x.name.trim()).map(cx)}));
@@ -432,12 +436,12 @@ function norm(d){d.plan=d.plan&&typeof d.plan==='object'?d.plan:{days:{},u:0};d.
 norm(D);
 let H=new Map();
 let HT='';
-function snapH(){H=new Map(D.sessions.filter(s=>s.ex.length).map(s=>[s.date,JSON.stringify([s.ex,s.wo||null])]));HT=JSON.stringify([D.tpl||[],D.guide||{},D.rest||{},D.plan||{},D.bw||{}])}
+function snapH(){H=new Map(D.sessions.filter(s=>s.ex.length).map(s=>[s.date,JSON.stringify([s.ex,s.wo||null,s.wos||null])]));HT=JSON.stringify([D.tpl||[],D.guide||{},D.rest||{},D.plan||{},D.bw||{}])}
 function persist(){D.sessions=D.sessions.filter(s=>s.ex.length);D.sessions.sort((a,b)=>a.date<b.date?-1:1);try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('Could not save on this phone')}}
 function save(){
  norm(D);const now=Date.now();let ch=false;
  const live=new Set();
- for(const s of D.sessions){if(!s.ex.length)continue;live.add(s.date);const j=JSON.stringify([s.ex,s.wo||null]);if(H.get(s.date)!==j){s.u=now;delete D.del[s.date];ch=true}}
+ for(const s of D.sessions){if(!s.ex.length)continue;live.add(s.date);const j=JSON.stringify([s.ex,s.wo||null,s.wos||null]);if(H.get(s.date)!==j){s.u=now;delete D.del[s.date];ch=true}}
  for(const d of H.keys())if(!live.has(d)){D.del[d]=now;ch=true}
  if(JSON.stringify([D.tpl||[],D.guide||{},D.rest||{},D.plan||{},D.bw||{}])!==HT)ch=true;
  ver++;persist();snapH();if(ch)changed();
@@ -597,11 +601,15 @@ function logView(){
   ${le&&!e.tgt?`<div class="last">Last time, ${esc(short(ls.date))}: <b>${esc(le.sets.map(x=>setPlain(le,x)).join(', '))}</b></div>`:''}
   <ul class="sets">${e.sets.map((x,i)=>`${x.rest?`<li class="restrow"><button data-a="editRest" data-id="${e.id}" data-s="${x.id}" aria-label="Rest before set ${i+1}: ${mmss(x.rest)}. Tap to edit">rest ${mmss(x.rest)}</button></li>`:''}<li><button class="set" data-a="editSet" data-id="${e.id}" data-s="${x.id}"><span class="n">${i+1}</span><span class="t">${setHtml(e,x)}${PRS.has(x.id)?'<b class="prb">PR</b>':''}</span></button></li>`).join('')}${e.tgt?tgtSets(e).slice(e.sets.length).map((x,j)=>`<li class="gl"><button class="set ghost" data-a="addSet" data-id="${e.id}" aria-label="Edit and log set ${e.sets.length+j+1}"><span class="n">${e.sets.length+j+1}</span><span class="t">${setHtml(e,x)}</span></button>${j===0?`<button class="okb" data-a="ghostOk" data-id="${e.id}" aria-label="Log set ${e.sets.length+1} as shown">${ICON.check}</button>`:'<span></span>'}</li>`).join(''):''}</ul>
   <button class="addset" data-a="addSet" data-id="${e.id}">${ICON.plus} ${e.kind==='cardio'?'Add cardio':'Add set'}</button></section>`};
- const grp=[['pre','Warm-up'],['','Workout'],['post','Cool-down']].map(([g,l])=>[l,s.ex.filter(e=>(e.ph||'')===g)]).filter(x=>x[1].length);
- if(s.wo&&s.wo.end>s.wo.start){const rs=s.ex.flatMap(e=>e.sets).map(x=>x.rest).filter(Boolean),tot=(s.wo.end-s.wo.start)/1000,rsum=rs.length?rs.reduce((a,b)=>a+b,0):(s.wo.rest||0);
-  h+=`<div class="wocard"><div><b>Workout ${dur(tot)}</b><span class="mut">${hhmm(s.wo.start)}–${hhmm(s.wo.end)} · resting ${hms(rsum)}${rs.length?` · avg rest ${mmss(rsum/rs.length)}`:''}</span></div><button class="btn" data-a="woEdit" style="min-height:36px;font-size:13px">Edit</button></div>`}
+ const L=woList(s),live=RUN&&RUN.date===s.date?curW(s):0,K=Math.max(L.length,live,...s.ex.map(exW)),multi=K>1;
+ const woCard=(w,i)=>{const xs=multi?s.ex.filter(e=>exW(e)===i+1):s.ex,rs=xs.flatMap(e=>e.sets).map(x=>x.rest).filter(Boolean),tot=(w.end-w.start)/1000,rsum=rs.length?rs.reduce((a,b)=>a+b,0):(w.rest||0);
+  return`<div class="wocard${multi?' won':''}"><div><b>Workout ${multi?`${i+1} · `:''}${dur(tot)}</b><span class="mut">${hhmm(w.start)}–${hhmm(w.end)} · resting ${hms(rsum)}${rs.length?` · avg rest ${mmss(rsum/rs.length)}`:''}</span></div><button class="btn" data-a="woEdit" data-i="${i}" style="min-height:36px;font-size:13px">Edit</button></div>`};
+ const secs=xs=>{const g=[['pre','Warm-up'],['','Workout'],['post','Cool-down']].map(([k,l])=>[l,xs.filter(e=>(e.ph||'')===k)]).filter(x=>x[1].length);return g.map(([l,ys])=>(g.length>1?`<h4 class="sec">${l}</h4>`:'')+ssWrap(ys,card)).join('')};
  if(showCal()){const k=dayKcal(s),m=dayMin(s);if(k&&k[1]>=1)h+=`<p class="kcal">Burn estimate: about <b>${kcalTxt(k)}</b> · ${Math.round(m[0])}–${Math.round(m[1])} min</p>`}
- h+=grp.map(([l,xs])=>(grp.length>1?`<h4 class="sec">${l}</h4>`:'')+ssWrap(xs,card)).join('');
+ if(!multi){if(L[0])h+=woCard(L[0],0);h+=secs(s.ex)}
+ else for(let i=0;i<K;i++){const xs=s.ex.filter(e=>exW(e)===i+1);
+  h+=L[i]?woCard(L[i],i):`<div class="wocard won"><div><b>Workout ${i+1}</b><span class="mut">${live===i+1?'In progress':'No time saved'}</span></div></div>`;
+  h+=xs.length?secs(xs):`<p class="mut" style="font-size:13px;margin:0 0 12px">${live===i+1?'Exercises you add now go here.':'Nothing logged.'}</p>`}
  h+=`<div class="row" style="margin-top:4px"><button class="btn pri" data-a="addEx">${ICON.plus} Add exercise</button><button class="btn" data-a="copy" data-d="${s.date}">Copy as text</button></div>
  ${D.tpl.length?'<button class="btn blk" data-a="pickTpl" style="margin-top:8px">Fill another template</button>':''}
  <button class="btn blk" data-a="saveTpl" style="margin-top:8px">Save as template</button>
@@ -702,7 +710,7 @@ function kcalPart(e,p,d){const kg=BW(d);if(!kg)return null;const w=p.w||{};
  if(e.kind==='stretch'){const r=+p.r||1,sec=(w.hold?r*(+w.hold):r*4)*(e.side?2:1)+30;return[2.3*kg*sec/3600,2.8*kg*sec/3600]}
  return null}
 function strengthMin(s){const sets=s.ex.filter(e=>!CS(e.kind)).flatMap(e=>e.sets);const n=sets.length;if(!n)return[0,0];
- if(s.wo&&s.wo.end>s.wo.start){let c=0;for(const e of s.ex)if(e.kind==='cardio')for(const x of e.sets)for(const p of x.parts)c+=+(p.w&&p.w.min)||0;const t=Math.max(0,(s.wo.end-s.wo.start)/60000-c);return[t*.97,t*1.03]}
+{const L=woList(s);if(L.length){let c=0;for(const e of s.ex)if(e.kind==='cardio')for(const x of e.sets)for(const p of x.parts)c+=+(p.w&&p.w.min)||0;const t=Math.max(0,L.reduce((a,w)=>a+(w.end-w.start),0)/60000-c);return[t*.97,t*1.03]}}
  const ts=sets.map(x=>x.at).filter(t=>t&&ymd(new Date(t))===s.date).sort((a,b)=>a-b);
  if(ts.length>=2){const span=(ts[ts.length-1]-ts[0])/60000;if(span>=3&&span<=240)return[span+1.5,span+3]}
  return[n*2.2,n*2.8]}
@@ -931,8 +939,8 @@ function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH
  const h=mine.map(l=>row(l.name,l.kind,'','')).join('')+sug.map(x=>row(x.name,libKind(x),x.id,'from the exercise library')).join('');
  return h?`<ul class="list">${h}</ul>`:'<p class="mut" style="font-size:13px">No matches.</p>'}
 function useTpl(t){
- const s=sess(V.date,1),have=new Set(s.ex.map(e=>key(e.name))),ssm={};let n=0;
- for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min||+x.plan.hold);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{}),...RK(x),...(x.ss?{ss:ssm[x.ss]||(ssm[x.ss]=uid())}:{})});n++}
+ const s=sess(V.date,1),cw=curW(s),have=new Set(s.ex.filter(e=>exW(e)===cw).map(e=>key(e.name))),ssm={};let n=0;
+ for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min||+x.plan.hold);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{}),...RK(x),...(x.ss?{ss:ssm[x.ss]||(ssm[x.ss]=uid())}:{}),...(cw>1?{w:cw}:{})});n++}
  fixSS(s.ex);save();render();if(RUN)natSync();toast(n?`Loaded ${t.name}`:`${t.name} is already here`);
 }
 
@@ -1002,7 +1010,7 @@ function wkfinSheet(){if(!RUN)return'<p>No workout running.</p>';const n=Date.no
  <div class="row"><button class="btn pri" data-a="wkSave">Save workout</button><button class="btn" data-a="wkKeep">Keep going</button></div>
  <button class="btn blk danger" data-a="wkDiscard" style="margin-top:8px">${SH.confirm?'Tap again to discard the timer':'Discard timer'}</button>
  <p class="cred">Your sets stay logged either way. Saving adds the workout time to this day; you can edit it later.</p>`}
-function woeditSheet(){const s=sess(SH.date),w=s&&s.wo;if(!w)return'';return`<div class="ph"><h3 class="disp">Workout time</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
+function woeditSheet(){const s=sess(SH.date),L=woList(s),w=L[SH.i||0];if(!w)return'';return`<div class="ph"><h3 class="disp">${L.length>1?`Workout ${(SH.i||0)+1} time`:'Workout time'}</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
  <div class="cgrid" style="margin-bottom:10px"><div class="mini"><label for="wos">Started</label><input class="inp" type="time" id="wos" value="${hhmm(w.start)}"></div><div class="mini"><label for="woe">Ended</label><input class="inp" type="time" id="woe" value="${hhmm(w.end)}"></div></div>
  <div class="row"><button class="btn pri" data-a="woSave">Save</button><button class="btn danger" data-a="woDel">Remove workout time</button></div>
  <p class="cred">Rest times between sets are edited by tapping them in the log.</p>`}
@@ -1022,7 +1030,7 @@ const A={
  wk:b=>{V.date=addDays(V.date,+b.dataset.n);render()},
  open:b=>{V.date=b.dataset.d;V.tab='log';render();scrollTo(0,0)},
  addEx:()=>openSheet('add',{q:'',focus:'#q'}),
- repeat:b=>{const src=sess(b.dataset.d),s=sess(V.date,1),ssm={};for(const e of src.ex)s.ex.push({id:uid(),name:e.name,kind:e.kind,side:e.side,pair:e.pair,note:e.note,sets:[],...(e.ph?{ph:e.ph}:{}),...RK(e),...(e.ss?{ss:ssm[e.ss]||(ssm[e.ss]=uid())}:{})});fixSS(s.ex);save();render();toast(`Added ${src.ex.length} exercises`)},
+ repeat:b=>{const src=sess(b.dataset.d),s=sess(V.date,1),ssm={},cw=curW(s);for(const e of src.ex)s.ex.push({...(cw>1?{w:cw}:{}),id:uid(),name:e.name,kind:e.kind,side:e.side,pair:e.pair,note:e.note,sets:[],...(e.ph?{ph:e.ph}:{}),...RK(e),...(e.ss?{ss:ssm[e.ss]||(ssm[e.ss]=uid())}:{})});fixSS(s.ex);save();render();toast(`Added ${src.ex.length} exercises`)},
  pick:b=>{const l=library().find(x=>x.name===b.dataset.n);addEx(l)},
  create:()=>{const n=SH.q.trim();if(!n)return;addEx({name:n,kind:SH.nk||'db',side:!!SH.side,pair:(SH.nk||'db')==='db'?SH.pair!==false:false,note:(SH.note||'').trim()})},
  nk:b=>{SH.nk=b.dataset.k;$('#addRes').innerHTML=addRes()},
@@ -1121,12 +1129,12 @@ const A={
  wkFin:()=>openSheet('wkfin',{}),
  wkSave:()=>{const sv=$('#wks').value,ev=$('#wke').value,nw=Date.now();const st=sv===hhmm(RUN.start)?RUN.start:tParse(RUN.date,sv),en0=ev===hhmm(nw)?nw:tParse(RUN.date,ev);if(st==null||en0==null){toast('Check the start and end times');return}
   const en=en0<st?en0+864e5:Math.max(en0,st+6e4),s=sess(RUN.date);if(!s||!s.ex.some(e=>e.sets.length)){toast('Nothing logged on that day, so no workout was saved');stopRest();closeSheet();return}
-  if(RUN.mode==='rest')RUN.rt+=Date.now()-RUN.ms;s.wo={start:st,end:en,rest:Math.round(RUN.rt/1000)};stopRest();save();closeSheet();render();toast(`Workout saved: ${Math.round((en-st)/60000)} min`)},
+  if(RUN.mode==='rest')RUN.rt+=Date.now()-RUN.ms;setWos(s,[...woList(s),{start:st,end:en,rest:Math.round(RUN.rt/1000)}]);stopRest();save();closeSheet();render();toast(`Workout saved: ${Math.round((en-st)/60000)} min`)},
  wkKeep:()=>{closeSheet()},
  wkDiscard:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}stopRest();closeSheet();toast('Timer discarded')},
- woEdit:()=>openSheet('woedit',{date:V.date}),
- woSave:()=>{const s=sess(SH.date),o=s.wo||{},sv=$('#wos').value,ev=$('#woe').value;const st=o.start&&sv===hhmm(o.start)?o.start:tParse(SH.date,sv),en0=o.end&&ev===hhmm(o.end)?o.end:tParse(SH.date,ev);if(st==null||en0==null){toast('Check the start and end times');return}const en=en0<st?en0+864e5:Math.max(en0,st+6e4);s.wo={...o,start:st,end:en};save();closeSheet();render()},
- woDel:()=>{snap();const s=sess(SH.date);delete s.wo;save();closeSheet();render();toast('Workout time removed',1)},
+ woEdit:b=>openSheet('woedit',{date:V.date,i:+b.dataset.i||0}),
+ woSave:()=>{const s=sess(SH.date),L=woList(s),o=L[SH.i||0]||{},sv=$('#wos').value,ev=$('#woe').value;const st=o.start&&sv===hhmm(o.start)?o.start:tParse(SH.date,sv),en0=o.end&&ev===hhmm(o.end)?o.end:tParse(SH.date,ev);if(st==null||en0==null){toast('Check the start and end times');return}const en=en0<st?en0+864e5:Math.max(en0,st+6e4);L[SH.i||0]={...o,start:st,end:en};setWos(s,L);save();closeSheet();render()},
+ woDel:()=>{snap();const s=sess(SH.date),L=woList(s),k=(SH.i||0)+1;L.splice(k-1,1);setWos(s,L);for(const e of s.ex){let w=exW(e);if(w>k)w--;else if(w===k)w=Math.max(1,k-1);if(w>1)e.w=w;else delete e.w}save();closeSheet();render();toast('Workout time removed',1)},
  editRest:b=>{const[,e]=findEx(b.dataset.id);const x=e.sets.find(z=>z.id===b.dataset.s);openSheet('restedit',{exId:e.id,setId:x.id,focus:'#rsv'})},
  restSave:()=>{const[,e]=findEx(SH.exId);const x=e.sets.find(z=>z.id===SH.setId);const v=$('#rsv').value.trim();const m=v.match(/^(\d{1,3})(?::(\d{1,2}))?$/);if(!m){toast('Use m:ss, like 1:30');return}const sec=m[2]!=null?(+m[1])*60+(+m[2]):+m[1]*60;if(sec>0)x.rest=sec;else delete x.rest;save();closeSheet();render()},
  restDel:()=>{const[,e]=findEx(SH.exId);const x=e.sets.find(z=>z.id===SH.setId);delete x.rest;save();closeSheet();render()},
@@ -1152,7 +1160,7 @@ function tgtSets(e){const[,le]=lastTime(e.name,V.date),pl=e.plan;
   return out}
  return le?le.sets:[]}
 const defPh=(s,k)=>CS(k)?(s.ex.some(x=>!CS(x.kind))?'post':'pre'):undefined;
-function addEx(t){const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};Object.assign(e,RK(t));const ph=t.ph||defPh(s,t.kind);if(ph)e.ph=ph;s.ex.push(e);save();render();startSet(e)}
+function addEx(t){const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};Object.assign(e,RK(t));{const w=curW(s);if(w>1)e.w=w}const ph=t.ph||defPh(s,t.kind);if(ph)e.ph=ph;s.ex.push(e);save();render();startSet(e)}
 async function copyText(t){if(AND){AND.copy(t);toast('Copied as text');return}try{await navigator.clipboard.writeText(t);toast('Copied as text')}catch(err){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Could not copy')}a.remove()}}
 /* Rest timer: manual only, started from the header button; base time in Settings */
 const restBase=()=>Math.max(15,+C.restBase||90);
@@ -1164,9 +1172,14 @@ function restAt(b,k){const a=b.rts||[];if(!a.length||k<1)return 0;return+(k-1<a.
 function restSum(e){const a=e.rts||[],o=[];if(a.some(Boolean))o.push('rest '+(new Set(a).size===1?mmss(a[0]):a.map(v=>v?mmss(v):'–').join(' / ')));if(+e.rx)o.push(`${mmss(e.rx)} before next`);return o.join(' · ')}
 function restEd(b,nG,after,i){const a=b.rts||[],val=k=>+(k<a.length?a[k]:a.length?a[a.length-1]:0)||0;
  return`<div class="rested">${Array.from({length:nG},(_,k)=>`<label><span>${nG>1?`set ${k+1}→${k+2}`:'between sets'}</span><select class="tsel" data-rg="${k}" data-i="${i}">${rtOpts(val(k))}</select></label>`).join('')}${after?`<label><span>before next</span><select class="tsel" data-rx="1" data-i="${i}">${rtOpts(+b.rx||0)}</select></label>`:''}</div>`}
+/* A day normally has one workout (s.wo). Extra ones go in s.wos; exercises added during workout 2+ carry w. */
+const woList=s=>s?[s.wo,...(s.wos||[])].filter(w=>w&&w.end>w.start):[];
+function setWos(s,L){L=L.filter(Boolean).sort((a,b)=>a.start-b.start);if(L.length)s.wo=L[0];else delete s.wo;if(L.length>1)s.wos=L.slice(1);else delete s.wos}
+function curW(s){const L=woList(s),n=L.length;if(!n)return 1;if(RUN&&RUN.date===s.date&&RUN.start>=L[n-1].end-6e4)return n+1;return n}
+const exW=e=>e.w||1;
 function restPlan(){const s=RUN&&sess(RUN.date),Le=s&&lastDone(s);if(!Le)return{t:0,next:''};
  const g=ssOf(s,Le),rounds=Math.min(...g.map(z=>z.sets.length)),pn=Math.max(...g.map(planN));
- if(pn&&rounds>=pn){const after=s.ex.slice(s.ex.indexOf(g[g.length-1])+1).find(z=>!z.sets.length||planN(z)>z.sets.length);return{t:+g[0].rx||0,next:after?after.name:'',ex:1}}
+ if(pn&&rounds>=pn){const after=s.ex.slice(s.ex.indexOf(g[g.length-1])+1).find(z=>exW(z)===exW(g[0])&&(!z.sets.length||planN(z)>z.sets.length));return{t:+g[0].rx||0,next:after?after.name:'',ex:1}}
  return{t:restAt(g[0],rounds),next:g[0].name,ss:g.length>1}}
 function fixSS(a){const c={};a.forEach(z=>{if(z.ss)c[z.ss]=(c[z.ss]||0)+1});a.forEach(z=>{if(z.ss&&c[z.ss]<2)delete z.ss})}
 const RTO=[0,30,45,60,75,90,105,120,150,180,240,300];
@@ -1179,7 +1192,7 @@ const mmss=t=>{t=Math.max(0,Math.round(t));return`${Math.floor(t/60)}:${pad(t%60
 /* Workout timer: Exercise / Rest modes. Saving a set switches to Rest; rest since the previous set is stored on the next set (editable). */
 const saveRun=()=>{try{RUN?localStorage.setItem(RUNK,JSON.stringify(RUN)):localStorage.removeItem(RUNK)}catch(e){}natSync()};
 const audioOn=()=>{try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}};
-function wkStart(){const n=Date.now();RUN={start:n,date:today(),mode:'work',ms:n,ra:0,wt:0,rt:0,al:false};saveRun();audioOn();wkLoop();toast('Workout started')}
+function wkStart(){const n=Date.now();RUN={start:n,date:today(),mode:'work',ms:n,ra:0,wt:0,rt:0,al:false};saveRun();audioOn();wkLoop();render();toast('Workout started')}
 function wkLoop(){$('#rest').hidden=!RUN;clearInterval(restTimer);if(RUN){tick();restTimer=setInterval(tick,500)}else setRestBtn()}
 function wkSwitch(to,at){if(!RUN||RUN.mode===to)return;const n=Math.max(RUN.ms,Math.min(Date.now(),at||Date.now())),d=n-RUN.ms;if(RUN.mode==='rest'){RUN.ra+=d;RUN.rt+=d}else RUN.wt+=d;RUN.mode=to;RUN.ms=n;RUN.al=false;delete RUN.nx;RUN.tg=to==='rest'?restPlan().t:0;saveRun();tick()}
 function wkSaved(x,first,e){if(!RUN||V.date!==RUN.date)return;const n=Date.now();let ra=RUN.ra;if(RUN.mode==='rest'){ra+=n-RUN.ms;RUN.rt+=n-RUN.ms}else RUN.wt+=n-RUN.ms;
@@ -1187,7 +1200,7 @@ function wkSaved(x,first,e){if(!RUN||V.date!==RUN.date)return;const n=Date.now()
  const g=e?ssOf(sess(RUN.date),e):[],nx=g.length>1?g.find(z=>z.sets.length<e.sets.length):null;
  if(nx){RUN.mode='work';RUN.nx=nx.name;RUN.tg=0;toast(`Superset: now ${nx.name}`)}else{RUN.mode='rest';delete RUN.nx;RUN.tg=restPlan().t}
  saveRun();tick()}
-function stopRest(){RUN=null;saveRun();wkLoop()}
+function stopRest(){RUN=null;saveRun();wkLoop();render()}
 function alertRest(){if(C.alerts===false||C.restAlert===false)return;if(C.restVib!==false){try{navigator.vibrate&&navigator.vibrate([250,120,250,120,400])}catch(e){}}
  if(C.restSnd!==false&&actx){try{const t0=actx.currentTime;[0,.28,.56].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i===2?1175:880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.25,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.22);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.25)})}catch(e){}}}
 const dur=t=>{const m=Math.round(Math.max(0,t)/60),h=Math.floor(m/60);return h?`${h}h ${pad(m%60)}m`:`${m} min`};
