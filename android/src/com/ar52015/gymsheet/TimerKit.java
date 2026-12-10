@@ -25,7 +25,7 @@ import org.json.JSONObject;
 /** Keeps the "workout running" notification in step with the app, and rings when rest is over,
  *  even with the screen off. The app's own data stays in the web page; this only mirrors the timer. */
 final class TimerKit {
-    static final String ACT_TOGGLE = "com.ar52015.gymsheet.TOGGLE", ACT_SET = "com.ar52015.gymsheet.SET", ACT_ALARM = "com.ar52015.gymsheet.ALARM";
+    static final String ACT_TOGGLE = "com.ar52015.gymsheet.TOGGLE", ACT_SET = "com.ar52015.gymsheet.SET", ACT_ALL = "com.ar52015.gymsheet.ALL", ACT_ALARM = "com.ar52015.gymsheet.ALARM";
     static final String CH_TIMER = "timer", CH_ALERT = "alerts";
     static final int ID_TIMER = 1, ID_ALERT = 2;
     private static final int FLAG_IMMUTABLE = 0x04000000;
@@ -80,9 +80,9 @@ final class TimerKit {
             .setContentIntent(openApp(c));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_LOW);
         for (String[] a : TimerLogic.actions(st)) {
-            boolean set = TimerLogic.SET.equals(a[1]);
-            Intent t = new Intent(c, TimerReceiver.class).setAction(set ? ACT_SET : ACT_TOGGLE);
-            PendingIntent tp = PendingIntent.getBroadcast(c, set ? 13 : 10, t, PendingIntent.FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE);
+            boolean set = TimerLogic.SET.equals(a[1]), all = TimerLogic.ALL.equals(a[1]);
+            Intent t = new Intent(c, TimerReceiver.class).setAction(all ? ACT_ALL : set ? ACT_SET : ACT_TOGGLE);
+            PendingIntent tp = PendingIntent.getBroadcast(c, all ? 14 : set ? 13 : 10, t, PendingIntent.FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE);
             b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat), a[0], tp).build());
         }
         b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat), "Open", openApp(c)).build());

@@ -15,7 +15,7 @@ import org.json.JSONObject;
  * the page applies to the log when it next runs.
  */
 final class TimerLogic {
-    static final String TOGGLE = "toggle", SET = "set";
+    static final String TOGGLE = "toggle", SET = "set", ALL = "all";
 
     private TimerLogic() { }
 
@@ -27,6 +27,15 @@ final class TimerLogic {
             ev.put(new JSONObject().put("to", to).put("at", now));
             st.put("mode", to).put("since", now).put("target", "rest".equals(to) ? st.optLong("nextRest") : 0);
             if (next(st) == null && "work".equals(to) && !st.optString("label").startsWith("All")) st.put("label", "");
+        } else if (ALL.equals(act)) {
+            // "Done all": tick off the rest of the stretch block in one go
+            JSONObject it = next(st);
+            while (it != null && it.optInt("st") == 1) {
+                boolean more = "work".equals(it.optString("am"));
+                step(st, SET, now, ev);
+                if (!more) break;
+                it = next(st);
+            }
         } else if (SET.equals(act)) {
             JSONObject it = next(st);
             if (it == null) return;
@@ -52,7 +61,9 @@ final class TimerLogic {
     /** Title and text of the timer notification. */
     static String[] view(JSONObject st, boolean over) {
         JSONObject nx = next(st);
-        String what = nx == null ? "" : nx.optString("name") + " · set " + nx.optInt("n");
+        boolean stretch = nx != null && nx.optInt("st") == 1;
+        String what = nx == null ? "" : stretch ? "Stretch " + nx.optInt("bi") + "/" + nx.optInt("bn") + " · " + nx.optString("name")
+            : nx.optString("name") + " · set " + nx.optInt("n");
         String plan = nx == null ? "" : nx.optString("txt");
         if (rest(st)) {
             long t = st.optLong("target");
@@ -60,14 +71,17 @@ final class TimerLogic {
             String text = nx != null ? "Next: " + what + (plan.isEmpty() ? "" : " · " + plan) : st.optString("label");
             return new String[]{title, text};
         }
+        if (stretch) return new String[]{what, plan + (nx.optString("then").isEmpty() ? "" : " · then " + nx.optString("then"))};
         if (nx != null) return new String[]{what, plan.isEmpty() ? "Exercising" : plan};
         return new String[]{"Exercising", st.optString("label")};
     }
 
     /** The buttons, in order: label and action. Lock screens show them without unlocking. */
     static String[][] actions(JSONObject st) {
-        boolean hasNext = next(st) != null;
-        if (rest(st)) return hasNext ? new String[][]{{"Start set", TOGGLE}, {"Log set", SET}} : new String[][]{{"Start exercise", TOGGLE}};
+        JSONObject nx = next(st);
+        boolean hasNext = nx != null, stretch = hasNext && nx.optInt("st") == 1;
+        if (rest(st)) return hasNext ? new String[][]{{stretch ? "Start stretching" : "Start set", TOGGLE}, {"Log set", SET}} : new String[][]{{"Start exercise", TOGGLE}};
+        if (stretch) return new String[][]{{"Next stretch", SET}, {"Done all", ALL}};
         return hasNext ? new String[][]{{"Done set", SET}, {"Rest", TOGGLE}} : new String[][]{{"Rest", TOGGLE}};
     }
 
