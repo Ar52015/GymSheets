@@ -25,7 +25,7 @@ import org.json.JSONObject;
 /** Keeps the "workout running" notification in step with the app, and rings when rest is over,
  *  even with the screen off. The app's own data stays in the web page; this only mirrors the timer. */
 final class TimerKit {
-    static final String ACT_TOGGLE = "com.ar52015.gymsheet.TOGGLE", ACT_ALARM = "com.ar52015.gymsheet.ALARM";
+    static final String ACT_TOGGLE = "com.ar52015.gymsheet.TOGGLE", ACT_SET = "com.ar52015.gymsheet.SET", ACT_ALARM = "com.ar52015.gymsheet.ALARM";
     static final String CH_TIMER = "timer", CH_ALERT = "alerts";
     static final int ID_TIMER = 1, ID_ALERT = 2;
     private static final int FLAG_IMMUTABLE = 0x04000000;
@@ -59,14 +59,16 @@ final class TimerKit {
         long since = st.optLong("since"), target = st.optLong("target");
         boolean over = rest && prefs(c).getLong("fired", 0) == since;
         if (!rest) nm.cancel(ID_ALERT);
-        String title = rest ? (over ? "Rest's up, time to go" : (target > 0 ? "Resting · " + mmss(target) + " rest" : "Resting")) : "Exercising";
-        String label = st.optString("label", "");
-        String text = (label.isEmpty() ? "" : label + " · ") + "workout from " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(st.optLong("start")));
+        String[] v = TimerLogic.view(st, over);
+        String title = v[0], text = v[1];
+        String sub = "Workout from " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(st.optLong("start")));
 
         Notification.Builder b = builder(c, CH_TIMER)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
             .setContentText(text)
+            .setSubText(sub)
+            .setStyle(new Notification.BigTextStyle().bigText(text))
             .setWhen(since)
             .setShowWhen(true)
             .setUsesChronometer(true)
@@ -77,9 +79,12 @@ final class TimerKit {
             .setColor(0xFFE5302A)
             .setContentIntent(openApp(c));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_LOW);
-        Intent t = new Intent(c, TimerReceiver.class).setAction(ACT_TOGGLE);
-        PendingIntent tp = PendingIntent.getBroadcast(c, 10, t, PendingIntent.FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE);
-        b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat), rest ? "Start exercise" : "Rest", tp).build());
+        for (String[] a : TimerLogic.actions(st)) {
+            boolean set = TimerLogic.SET.equals(a[1]);
+            Intent t = new Intent(c, TimerReceiver.class).setAction(set ? ACT_SET : ACT_TOGGLE);
+            PendingIntent tp = PendingIntent.getBroadcast(c, set ? 13 : 10, t, PendingIntent.FLAG_UPDATE_CURRENT | FLAG_IMMUTABLE);
+            b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat), a[0], tp).build());
+        }
         b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat), "Open", openApp(c)).build());
         try { nm.notify(ID_TIMER, b.build()); } catch (Exception ignored) { }
 
@@ -95,7 +100,7 @@ final class TimerKit {
         refresh(c, st);
         buzz(c, st.optBoolean("vib", true), st.optBoolean("snd", true), st.optBoolean("ear", false));
         if (MainActivity.isInFront()) return; // the app is open: the sound and buzz are enough
-        String label = st.optString("label", "");
+        String label = TimerLogic.view(st, true)[1];
         Notification.Builder b = builder(c, CH_ALERT)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Rest's up")
@@ -110,18 +115,16 @@ final class TimerKit {
         try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(ID_ALERT, b.build()); } catch (Exception ignored) { }
     }
 
-    /** Notification button: switch Exercise / Rest without opening the app. The page applies it later. */
-    static synchronized void toggle(Context c) {
+    /** Notification button (works from the lock screen): switch Exercise / Rest, or log the next set.
+     *  The page applies the recorded events to the log when it next runs. */
+    static synchronized void button(Context c, String act) {
         JSONObject st = state(c);
         if (!st.optBoolean("on")) return;
         try {
-            long now = System.currentTimeMillis();
-            String to = "rest".equals(st.optString("mode")) ? "work" : "rest";
             JSONArray ev = new JSONArray(prefs(c).getString("ev", "[]"));
-            ev.put(new JSONObject().put("to", to).put("at", now));
-            st.put("mode", to).put("since", now).put("target", "rest".equals(to) ? st.optLong("nextRest") : 0);
-            if ("work".equals(to)) st.put("label", "");
+            TimerLogic.step(st, act, System.currentTimeMillis(), ev);
             prefs(c).edit().putString("ev", ev.toString()).putString("st", st.toString()).apply();
+            ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ID_ALERT);
             refresh(c, st);
         } catch (Exception ignored) { }
         MainActivity.ping();

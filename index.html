@@ -445,6 +445,7 @@ function save(){
  for(const d of H.keys())if(!live.has(d)){D.del[d]=now;ch=true}
  if(JSON.stringify([D.tpl||[],D.guide||{},D.rest||{},D.plan||{},D.bw||{}])!==HT)ch=true;
  ver++;persist();snapH();if(ch)changed();
+ try{if(RUN)natSync()}catch(e){} // RUN is declared further down
 }
 persist();snapH();
 try{navigator.storage?.persist?.()}catch(e){}
@@ -1184,9 +1185,27 @@ function restPlan(){const s=RUN&&sess(RUN.date),Le=s&&lastDone(s);if(!Le)return{
 function fixSS(a){const c={};a.forEach(z=>{if(z.ss)c[z.ss]=(c[z.ss]||0)+1});a.forEach(z=>{if(z.ss&&c[z.ss]<2)delete z.ss})}
 const RTO=[0,30,45,60,75,90,105,120,150,180,240,300];
 function rtOpts(v,def){const o=[...RTO];if(v&&!o.includes(v)){o.push(v);o.sort((a,b)=>a-b)}return o.map(x=>`<option value="${x}"${x===v?' selected':''}>${x?mmss(x):'–'}</option>`).join('')}
+/* The notification can log sets on its own (lock screen), so it gets the upcoming sets in order,
+   each with what happens after it: rest (and for how long) or straight to the next superset exercise. */
+function natQueue(){const s=RUN&&sess(RUN.date);if(!s)return[];
+ const W=curW(s),sec=e=>['pre','','post'].indexOf(e.ph||''),ord=s.ex.map((e,i)=>[e,i]).filter(([e])=>exW(e)===W).sort((a,b)=>sec(a[0])-sec(b[0])||a[1]-b[1]).map(x=>x[0]);
+ const cnt=new Map(ord.map(e=>[e,e.sets.length])),T=new Map(ord.map(e=>[e,e.tgt?tgtSets(e):[]])),left=e=>T.get(e).length>cnt.get(e),grp=e=>e.ss?ord.filter(z=>z.ss===e.ss):[e];
+ let cur=lastDone(s);if(cur&&!ord.includes(cur))cur=null;const q=[];
+ for(let k=0;k<40;k++){let nx=null;
+  if(cur){const g=grp(cur),mx=Math.max(...g.map(z=>cnt.get(z)));nx=g.find(z=>cnt.get(z)<mx&&left(z))||g.find(left)||null;if(!nx){const i=ord.indexOf(g[g.length-1]);nx=ord.slice(i+1).find(left)||ord.find(left)||null}}
+  else nx=ord.find(left)||null;
+  if(!nx)break;const n=cnt.get(nx),x=T.get(nx)[n];cnt.set(nx,n+1);
+  const g=grp(nx),mate=g.length>1?g.find(z=>cnt.get(z)<n+1):null;let am='rest',rt=0;
+  if(mate)am='work';else{const rounds=Math.min(...g.map(z=>cnt.get(z))),pn=Math.max(...g.map(z=>T.get(z).length));rt=pn&&rounds>=pn?(+g[0].rx||0):restAt(g[0],rounds)}
+  q.push({ex:nx.id,name:nx.name,n:n+1,txt:setPlain(nx,x).replace(/\s*×\s*/g,' × '),am,rt});cur=nx}
+ if(!q.length){const L=lastDone(s);if(L&&ord.includes(L)&&L.sets.length){const g=grp(L),rounds=Math.min(...g.map(z=>z.sets.length));q.push({ex:L.id,name:L.name,n:L.sets.length+1,txt:setPlain(L,L.sets[L.sets.length-1]).replace(/\s*×\s*/g,' × '),am:'rest',rt:restAt(g[0],rounds+1),rep:true})}}
+ return q}
+/* A set logged from the notification: same as tapping ✓ on the planned set (or repeating the last one), at the time it was tapped. */
+function natSet(x){const[s,e]=findEx(x.ex);if(!e)return;const g=e.tgt?tgtSets(e)[e.sets.length]:null,src=g||e.sets[e.sets.length-1];if(!src)return;
+ const first=!s.ex.some(z=>z.sets.length),nx={id:uid(),parts:clone(src.parts).map(p=>({r:p.r,w:p.w})),at:+x.at};e.sets.push(nx);wkSaved(nx,first,e,+x.at)}
 function natSync(){const N=window.GymsheetAndroid;if(!N||!N.timer)return;try{if(!RUN){N.timer('{"on":false}');return}const p=restPlan();
- N.timer(JSON.stringify({on:true,mode:RUN.mode,since:RUN.ms,start:RUN.start,target:RUN.mode==='rest'?(RUN.tg||p.t):0,nextRest:p.t,label:RUN.mode==='rest'?(p.next?`Next: ${p.next}${p.ss?' (superset)':''}`:p.ex?'All planned exercises done':''):(RUN.nx?`Superset · next: ${RUN.nx}`:(p.next||'')),alert:C.alerts!==false&&C.restAlert!==false,vib:C.restVib!==false,snd:C.restSnd!==false,ear:C.restEar===true}))}catch(e){}}
-window.gsNative=()=>{const N=window.GymsheetAndroid;if(!N||!N.takeEvents)return;let ev=[];try{ev=JSON.parse(N.takeEvents()||'[]')}catch(e){}for(const x of ev)if(RUN&&x&&x.at)wkSwitch(x.to==='rest'?'rest':'work',+x.at);if(ev.length)render()};
+ N.timer(JSON.stringify({on:true,mode:RUN.mode,since:RUN.ms,start:RUN.start,target:RUN.mode==='rest'?(RUN.tg||p.t):0,nextRest:p.t,label:RUN.mode==='rest'?(p.next?`Next: ${p.next}${p.ss?' (superset)':''}`:p.ex?'All planned exercises done':''):(RUN.nx?`Superset · next: ${RUN.nx}`:(p.next||'')),alert:C.alerts!==false&&C.restAlert!==false,vib:C.restVib!==false,snd:C.restSnd!==false,ear:C.restEar===true,q:natQueue()}))}catch(e){}}
+window.gsNative=()=>{const N=window.GymsheetAndroid;if(!N||!N.takeEvents)return;let ev=[];try{ev=JSON.parse(N.takeEvents()||'[]')}catch(e){}for(const x of ev){if(!x||!x.at)continue;if(x.t==='set')natSet(x);else if(RUN)wkSwitch(x.to==='rest'?'rest':'work',+x.at)}if(ev.length){save();render()}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)gsNative()});
 const mmss=t=>{t=Math.max(0,Math.round(t));return`${Math.floor(t/60)}:${pad(t%60)}`};
 /* Workout timer: Exercise / Rest modes. Saving a set switches to Rest; rest since the previous set is stored on the next set (editable). */
@@ -1195,10 +1214,10 @@ const audioOn=()=>{try{actx=actx||new(window.AudioContext||window.webkitAudioCon
 function wkStart(){const n=Date.now();RUN={start:n,date:today(),mode:'work',ms:n,ra:0,wt:0,rt:0,al:false};saveRun();audioOn();wkLoop();render();toast('Workout started')}
 function wkLoop(){$('#rest').hidden=!RUN;clearInterval(restTimer);if(RUN){tick();restTimer=setInterval(tick,500)}else setRestBtn()}
 function wkSwitch(to,at){if(!RUN||RUN.mode===to)return;const n=Math.max(RUN.ms,Math.min(Date.now(),at||Date.now())),d=n-RUN.ms;if(RUN.mode==='rest'){RUN.ra+=d;RUN.rt+=d}else RUN.wt+=d;RUN.mode=to;RUN.ms=n;RUN.al=false;delete RUN.nx;RUN.tg=to==='rest'?restPlan().t:0;saveRun();tick()}
-function wkSaved(x,first,e){if(!RUN||V.date!==RUN.date)return;const n=Date.now();let ra=RUN.ra;if(RUN.mode==='rest'){ra+=n-RUN.ms;RUN.rt+=n-RUN.ms}else RUN.wt+=n-RUN.ms;
+function wkSaved(x,first,e,at){if(!RUN||(!at&&V.date!==RUN.date))return;const n=at?Math.max(RUN.ms,Math.min(Date.now(),at)):Date.now();let ra=RUN.ra;if(RUN.mode==='rest'){ra+=n-RUN.ms;RUN.rt+=n-RUN.ms}else RUN.wt+=n-RUN.ms;
  if(ra>=10000&&!first)x.rest=Math.round(ra/1000);RUN.ra=0;RUN.ms=n;RUN.al=false;
  const g=e?ssOf(sess(RUN.date),e):[],nx=g.length>1?g.find(z=>z.sets.length<e.sets.length):null;
- if(nx){RUN.mode='work';RUN.nx=nx.name;RUN.tg=0;toast(`Superset: now ${nx.name}`)}else{RUN.mode='rest';delete RUN.nx;RUN.tg=restPlan().t}
+ if(nx){RUN.mode='work';RUN.nx=nx.name;RUN.tg=0;if(!at)toast(`Superset: now ${nx.name}`)}else{RUN.mode='rest';delete RUN.nx;RUN.tg=restPlan().t}
  saveRun();tick()}
 function stopRest(){RUN=null;saveRun();wkLoop();render()}
 function alertRest(){if(C.alerts===false||C.restAlert===false)return;if(C.restVib!==false){try{navigator.vibrate&&navigator.vibrate([250,120,250,120,400])}catch(e){}}
