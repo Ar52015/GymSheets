@@ -995,7 +995,7 @@ function settingsSheet(){
  <button class="tg" data-a="setWl" aria-pressed="${C.wl===true}"><span>Show weekly weight-loss estimate</span><span></span></button>`:'<p class="mut" style="font-size:13px;margin:0 0 6px">Enter your weight to see calorie ranges for each day and week.</p>'}
  <p class="cred" style="margin-top:4px">Ranges use MET values from the 2024 Compendium of Physical Activities and the ACSM treadmill equations (speed and incline). Real burn varies by about 20–30%. Weight loss assumes about 7,700 kcal per kg of fat and counts workouts only, not food.</p>
  <h4>Workout timer</h4>
- <p class="mut" style="font-size:13px;margin:0 0 8px">Tap <b>Start</b> at the top to time your workout. Tap the bar at the bottom to switch between Exercise and Rest${C.autoRest===true?'; saving a set also switches it to Rest':''}. Rest before each set is logged with it, and you can edit every time later.</p><button class="tg" data-a="setAutoRest" aria-pressed="${C.autoRest===true}"><span>Saving a set starts rest<small class="tgs">Off: you switch to Rest yourself. The lock-screen Done set button always starts it.</small></span><span></span></button><p class="mut" style="font-size:13px;margin:0 0 8px">Rest times live in your templates: each gap between sets can have its own time, plus a rest before the next exercise. You can change them for a day in an exercise's ••• menu. They only decide when you get alerted; with none set, the timer just counts. In a superset there's no rest until the round is done.</p>
+ <p class="mut" style="font-size:13px;margin:0 0 8px">Tap <b>Start</b> at the top to time your workout. Tap the bar at the bottom to switch between Exercise and Rest${C.autoRest!==false?'; saving a set also switches it to Rest':''}. Rest before each set is logged with it, and you can edit every time later.</p><button class="tg" data-a="setAutoRest" aria-pressed="${C.autoRest!==false}"><span>Saving a set starts rest<small class="tgs">Turn off to switch to Rest yourself. The lock-screen Done set button always starts it.</small></span><span></span></button><p class="mut" style="font-size:13px;margin:0 0 8px">Rest times live in your templates: each gap between sets can have its own time, plus a rest before the next exercise. You can change them for a day in an exercise's ••• menu. They only decide when you get alerted; with none set, the timer just counts. In a superset there's no rest until the round is done.</p>
  
  <h4>Alerts</h4>
  <button class="tg" data-a="setOpt" data-k="alerts" aria-pressed="${C.alerts!==false}"><span><b>Alerts</b> (turns all of them on or off)</span><span></span></button>
@@ -1151,7 +1151,7 @@ const A={
  restSave:()=>{const[,e]=findEx(SH.exId);const x=e.sets.find(z=>z.id===SH.setId);const v=$('#rsv').value.trim();const m=v.match(/^(\d{1,3})(?::(\d{1,2}))?$/);if(!m){toast('Use m:ss, like 1:30');return}const sec=m[2]!=null?(+m[1])*60+(+m[2]):+m[1]*60;if(sec>0)x.rest=sec;else delete x.rest;save();closeSheet();render()},
  restDel:()=>{const[,e]=findEx(SH.exId);const x=e.sets.find(z=>z.id===SH.setId);delete x.rest;save();closeSheet();render()},
  settings:()=>openSheet('settings',{}),
- setAutoRest:()=>{C.autoRest=C.autoRest!==true;saveC();renderSheet()},
+ setAutoRest:()=>{C.autoRest=C.autoRest===false;saveC();renderSheet()},
  setEar:()=>{C.restEar=C.restEar!==true;saveC();renderSheet()},
  setVib:()=>{C.restVib=C.restVib===false;saveC();renderSheet()},
  setSnd:()=>{C.restSnd=C.restSnd===false;saveC();renderSheet()},
@@ -1243,9 +1243,9 @@ function wkSwitch(to,at){if(!RUN||RUN.mode===to)return;const n=Math.max(RUN.ms,M
 function wkSaved(x,first,e,at,nat){if(!RUN||(!at&&V.date!==RUN.date))return;const n=at?Math.max(RUN.ms,Math.min(Date.now(),at)):Date.now();let ra=RUN.ra;if(RUN.mode==='rest'){ra+=n-RUN.ms;RUN.rt+=n-RUN.ms}else RUN.wt+=n-RUN.ms;
  if(ra>=10000&&!first)x.rest=Math.round(ra/1000);RUN.ra=0;RUN.ms=n;RUN.al=false;
  const g=e?ssOf(sess(RUN.date),e):[],nx=g.length>1?g.find(z=>z.sets.length<e.sets.length):null,ns=nextStretch(sess(RUN.date),e);
- /* Saving a set in the app keeps the current mode (you switch to Rest with the bar) unless "Saving a set starts rest" is on.
+ /* Saving a set in the app keeps the current mode (you switch to Rest with the bar) when "Saving a set starts rest" is turned off.
     The lock-screen Done set button (nat) always moves on: rest, or straight to the next superset/warm-up exercise. */
- if(!nat&&C.autoRest!==true){if(RUN.mode==='work'){const p=restPlan();RUN.nx=ns?ns.name:nx?nx.name:p.next&&e&&p.next!==e.name?p.next:'';if(!RUN.nx)delete RUN.nx;RUN.tg=0;if(nx&&!ns&&!at)toast(`Superset: now ${nx.name}`)}else{delete RUN.nx;RUN.tg=restPlan().t}saveRun();tick();return}
+ if(!nat&&C.autoRest===false){if(RUN.mode==='work'){const p=restPlan();RUN.nx=ns?ns.name:nx?nx.name:p.next&&e&&p.next!==e.name?p.next:'';if(!RUN.nx)delete RUN.nx;RUN.tg=0;if(nx&&!ns&&!at)toast(`Superset: now ${nx.name}`)}else{delete RUN.nx;RUN.tg=restPlan().t}saveRun();tick();return}
  if(ns){RUN.mode='work';RUN.nx=ns.name;RUN.tg=0}
  else if(nx){RUN.mode='work';RUN.nx=nx.name;RUN.tg=0;if(!at)toast(`Superset: now ${nx.name}`)}else{RUN.mode='rest';delete RUN.nx;RUN.tg=restPlan().t}
  saveRun();tick()}
