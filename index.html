@@ -415,7 +415,7 @@ function sanitize(j){
  const K=Object.keys(KINDS),okId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(v)?v:uid(),isD=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{},str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
  const cw=pw=>{pw=obj(pw);const w={};for(const f of['min','km','spd','inc','lvl','hold'])if(f in pw)w[f]=pw[f]==null||pw[f]===''||!isFinite(+pw[f])?null:Math.max(0,+pw[f]);if('kg'in pw)w.kg=pw.kg==null||pw.kg===''||!isFinite(+pw.kg)?null:Math.max(0,+pw.kg);if('p'in pw)w.p=Math.max(0,parseInt(pw.p)||0);if(pw.mini)w.mini=true;if('base'in pw)w.base=pw.base==='machine'?'machine':'rod';if(Array.isArray(pw.pl))w.pl=pw.pl.map(Number).filter(v=>isFinite(v)&&v>0);return w};
- const cx=e=>({name:str(e.name,80).trim(),kind:K.includes(e.kind)?e.kind:'kg',side:!!e.side,pair:!!e.pair,note:str(e.note,200),...(['pre','post'].includes(e.ph)?{ph:e.ph}:{}),...(e.plan&&typeof e.plan==='object'?{plan:Object.fromEntries(['n','r','min','hold'].filter(k=>isFinite(+e.plan[k])&&+e.plan[k]>0).map(k=>[k,+e.plan[k]]))}:{}),...(()=>{const a=Array.isArray(e.rts)?e.rts:(isFinite(+e.rt)&&+e.rt>0?[+e.rt]:[]),rts=a.slice(0,20).map(v=>isFinite(+v)&&+v>0?Math.min(900,Math.round(+v)):0),rx=isFinite(+e.rx)&&+e.rx>0?Math.min(900,Math.round(+e.rx)):0;return{...(rts.some(Boolean)?{rts}:{}),...(rx?{rx}:{})}})(),...(typeof e.ss==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(e.ss)?{ss:e.ss}:{})});
+ const cx=e=>({name:str(e.name,80).trim(),kind:K.includes(e.kind)?e.kind:'kg',side:!!e.side,pair:!!e.pair,note:str(e.note,200),...(['pre','post','main'].includes(e.ph)?{ph:e.ph}:{}),...(e.plan&&typeof e.plan==='object'?{plan:Object.fromEntries(['n','r','min','hold'].filter(k=>isFinite(+e.plan[k])&&+e.plan[k]>0).map(k=>[k,+e.plan[k]]))}:{}),...(()=>{const a=Array.isArray(e.rts)?e.rts:(isFinite(+e.rt)&&+e.rt>0?[+e.rt]:[]),rts=a.slice(0,20).map(v=>isFinite(+v)&&+v>0?Math.min(900,Math.round(+v)):0),rx=isFinite(+e.rx)&&+e.rx>0?Math.min(900,Math.round(+e.rx)):0;return{...(rts.some(Boolean)?{rts}:{}),...(rx?{rx}:{})}})(),...(typeof e.ss==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(e.ss)?{ss:e.ss}:{})});
  const sessions=[];
  for(const s of j.sessions){if(!s||!isD(s.date)||!Array.isArray(s.ex))continue;const ex=[];
   for(const e of s.ex){if(!e||typeof e.name!=='string'||!e.name.trim())continue;const sets=[];
@@ -607,7 +607,7 @@ function logView(){
  const L=woList(s),live=RUN&&RUN.date===s.date?curW(s):0,K=Math.max(L.length,live,...s.ex.map(exW)),multi=K>1;
  const woCard=(w,i)=>{const xs=multi?s.ex.filter(e=>exW(e)===i+1):s.ex,rs=xs.flatMap(e=>e.sets).map(x=>x.rest).filter(Boolean),tot=(w.end-w.start)/1000,rsum=rs.length?rs.reduce((a,b)=>a+b,0):(w.rest||0);
   return`<div class="wocard${multi?' won':''}"><div><b>Workout ${multi?`${i+1} · `:''}${dur(tot)}</b><span class="mut">${hhmm(w.start)}–${hhmm(w.end)} · resting ${hms(rsum)}${rs.length?` · avg rest ${mmss(rsum/rs.length)}`:''}</span></div><button class="btn" data-a="woEdit" data-i="${i}" style="min-height:36px;font-size:13px">Edit</button></div>`};
- const stAll=ys=>{const L=ys.filter(e=>e.kind==='stretch'&&e.tgt&&tgtSets(e).length>e.sets.length),n=L.reduce((a,e)=>a+tgtSets(e).length-e.sets.length,0);return L.length>1||n>1?`<button class="btn blk stall" data-a="logAllSt" data-ids="${L.map(e=>e.id).join(',')}">${ICON.check} Log all ${n} stretches</button>`:''};
+ const stAll=ys=>{const ph=ys[0]&&ys[0].ph,L=ys.filter(e=>(ph||e.kind==='stretch')&&e.tgt&&tgtSets(e).length>e.sets.length),n=L.reduce((a,e)=>a+tgtSets(e).length-e.sets.length,0);return L.length>1||n>1?`<button class="btn blk stall" data-a="logAllSt" data-ids="${L.map(e=>e.id).join(',')}">${ICON.check} ${ph==='pre'?`Log all warm-up (${n})`:ph==='post'?`Log all cool-down (${n})`:`Log all ${n} stretches`}</button>`:''};
  const secs=xs=>{const g=[['pre','Warm-up'],['','Workout'],['post','Cool-down']].map(([k,l])=>[l,xs.filter(e=>(e.ph||'')===k)]).filter(x=>x[1].length);return g.map(([l,ys])=>(g.length>1?`<h4 class="sec">${l}</h4>`:'')+stAll(ys)+ssWrap(ys,card)).join('')};
  if(showCal()){const k=dayKcal(s),m=dayMin(s);if(k&&k[1]>=1)h+=`<p class="kcal">Burn estimate: about <b>${kcalTxt(k)}</b> · ${Math.round(m[0])}–${Math.round(m[1])} min</p>`}
  if(!multi){if(L[0])h+=woCard(L[0],0);h+=secs(s.ex)}
@@ -934,7 +934,8 @@ function tplSheet(){
 }
 function ssCls(a,i){const x=a[i];if(!x.ss)return'';return' ssl'+(i>0&&a[i-1].ss===x.ss?'':' ssf')+(a[i+1]&&a[i+1].ss===x.ss?'':' ssz')}
 function tExtra(t,x,i){const a=t.ex,y=a[i+1],inG=i>0&&x.ss&&a[i-1].ss===x.ss,lk=!!(y&&x.ss&&y.ss===x.ss);
- return`<div class="tplan tx">${inG?'<span class="ssn">in the superset above</span>':`<span class="trl">${x.ss?'Rest per round':'Rest'}</span>`}${y?`<button class="chip sidechip" data-a="tLink" data-i="${i}" aria-pressed="${lk}">${lk?'Superset ↓':'Superset with next ↓'}</button>`:''}</div>${inG?'':(()=>{const g=x.ss?a.filter(z=>z.ss===x.ss):[x],n=g.some(z=>z.kind==='cardio')?1:Math.max(0,...g.map(z=>+(z.plan&&z.plan.n)||0));return restEd(x,n?Math.max(0,n-1):1,true,i)})()}`}
+ const sec=`<label><span>section</span><select class="tsel" data-tph="${i}" aria-label="Section for ${esc(x.name)}">${[['','Auto'],['pre','Warm-up'],['main','Workout'],['post','Cool-down']].map(([v,l])=>`<option value="${v}"${(x.ph||'')===v?' selected':''}>${l}</option>`).join('')}</select></label>`;
+ return`<div class="tplan tx">${inG?'<span class="ssn">in the superset above</span>':`<span class="trl">${x.ss?'Superset · rest per round':''}</span>`}${y?`<button class="chip sidechip" data-a="tLink" data-i="${i}" aria-pressed="${lk}">${lk?'Superset ↓':'Superset with next ↓'}</button>`:''}</div>${inG?'':(()=>{const g=x.ss?a.filter(z=>z.ss===x.ss):[x],n=g.some(z=>z.kind==='cardio')?1:Math.max(0,...g.map(z=>+(z.plan&&z.plan.n)||0));return restEd(x,n?Math.max(0,n-1):1,true,i).replace('<div class="rested">','<div class="rested">'+sec)})()}`}
 function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH.t.ex.map(x=>key(x.name))),lib=library();
  const mine=lib.map(l=>({l,sc:fz(q,l.name)})).filter(o=>o.sc>0&&!inT.has(key(o.l.name))).sort((a,b)=>b.sc-a.sc).slice(0,5).map(o=>o.l);
  const have=new Set(lib.map(l=>key(l.name))),seen=new Set();
@@ -949,7 +950,7 @@ function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH
  return (dup&&!mine.length&&!sug.length?`<p class="mut" style="font-size:13px;margin:4px 0 8px">${esc(dup.name)} is already in this template.</p>`:dup&&key(dup.name)===key(q)?`<p class="mut" style="font-size:13px;margin:4px 0 8px">${esc(dup.name)} is already in this template.</p>`:'')+(h?`<ul class="list">${h}</ul>`:dup?'':'<p class="mut" style="font-size:13px;margin:4px 0 8px">Nothing in the library matches.</p>')+own}
 function useTpl(t){
  const s=sess(V.date,1),cw=curW(s),have=new Set(s.ex.filter(e=>exW(e)===cw).map(e=>key(e.name))),ssm={};let n=0;
- for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min||+x.plan.hold);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{}),...RK(x),...(x.ss?{ss:ssm[x.ss]||(ssm[x.ss]=uid())}:{}),...(cw>1?{w:cw}:{})});n++}
+ for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph==='main'?undefined:x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min||+x.plan.hold);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{}),...RK(x),...(x.ss?{ss:ssm[x.ss]||(ssm[x.ss]=uid())}:{}),...(cw>1?{w:cw}:{})});n++}
  fixSS(s.ex);save();render();if(RUN)natSync();toast(n?`Loaded ${t.name}`:`${t.name} is already here`);
 }
 
@@ -1119,7 +1120,7 @@ const A={
   save();if(SH.fromSettings){openSheet('settings',{})}else closeSheet();render();toast(`Saved ${t.name}`)},
  tDel:()=>{if(!SH.confirm){SH.t.name=$('#tname').value;SH.confirm=1;renderSheet();return}snap();D.tpl=D.tpl.filter(x=>x.id!==SH.t.id);D.tdel[SH.t.id]=Date.now();{let pc=false;const days={...D.plan.days};for(const[d,id]of Object.entries(days))if(id===SH.t.id){delete days[d];pc=true}if(pc){D.plan.days=days;D.plan.u=Date.now()}}save();if(SH.fromSettings){openSheet('settings',{})}else closeSheet();render();toast('Template deleted',1)},
  ghostOk:b=>{const[,e]=findEx(b.dataset.id);const x=tgtSets(e)[e.sets.length];if(!x)return;const nid=uid();const first=!sess(V.date).ex.some(z=>z.sets.length);const nx={id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w})),at:Date.now()};e.sets.push(nx);wkSaved(nx,first,e);save();render();checkPR(e,nid)},
- logAllSt:b=>{const at=Date.now();let n=0;for(const id of b.dataset.ids.split(',')){const[s,e]=findEx(id);if(!e)continue;const T=tgtSets(e);while(e.sets.length<T.length){const first=!s.ex.some(z=>z.sets.length),x={id:uid(),parts:clone(T[e.sets.length].parts).map(p=>({r:p.r,w:p.w})),at};e.sets.push(x);wkSaved(x,first,e,RUN?at:0);n++}}save();render();toast(`Logged ${n} stretch${n===1?'':'es'}`)},
+ logAllSt:b=>{const at=Date.now();let n=0;for(const id of b.dataset.ids.split(',')){const[s,e]=findEx(id);if(!e)continue;const T=tgtSets(e);while(e.sets.length<T.length){const first=!s.ex.some(z=>z.sets.length),x={id:uid(),parts:clone(T[e.sets.length].parts).map(p=>({r:p.r,w:p.w})),at};e.sets.push(x);wkSaved(x,first,e,RUN?at:0);n++}}save();render();toast(`Logged ${n} set${n===1?'':'s'}`)},
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);fixSS(s.ex);save();closeSheet();render();toast('Exercise deleted',1)},
  undo:()=>{if(!undoSnap)return;if(ver!==undoVer){undoSnap=null;$('#toast').hidden=true;toast("Can't undo after other changes");return}D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
  copy:b=>copyText(sessText(sess(b.dataset.d))),
@@ -1199,10 +1200,14 @@ function rtOpts(v,def){const o=[...RTO];if(v&&!o.includes(v)){o.push(v);o.sort((
    each with what happens after it: rest (and for how long) or straight to the next superset exercise. */
 /* Display order of the current workout's exercises (warm-up, workout, cool-down). */
 function exOrder(s,W){const sec=e=>['pre','','post'].indexOf(e.ph||'');return s.ex.map((e,i)=>[e,i]).filter(([e])=>exW(e)===W).sort((a,b)=>sec(a[0])-sec(b[0])||a[1]-b[1]).map(x=>x[0])}
-/* Stretches next to each other (same section) form one block: no rest inside it, the timer stays on Exercise. */
-function stBlock(ord,e){if(!e||e.kind!=='stretch')return[];let i=ord.indexOf(e),j=i;while(i>0&&ord[i-1].kind==='stretch'&&(ord[i-1].ph||'')===(e.ph||''))i--;while(j<ord.length-1&&ord[j+1].kind==='stretch'&&(ord[j+1].ph||'')===(e.ph||''))j++;return ord.slice(i,j+1)}
+/* Flowing blocks, with no rest inside them and the timer staying on Exercise: the whole Warm-up, the whole Cool-down,
+   and stretches next to each other in the main workout. */
+const flows=e=>e&&(e.ph==='pre'||e.ph==='post'||e.kind==='stretch');
+const inBlk=(a,e)=>(a.ph||'')===(e.ph||'')&&(e.ph?true:a.kind==='stretch');
+function stBlock(ord,e){if(!flows(e))return[];let i=ord.indexOf(e),j=i;while(i>0&&inBlk(ord[i-1],e))i--;while(j<ord.length-1&&inBlk(ord[j+1],e))j++;return ord.slice(i,j+1)}
+const blkName=e=>e.ph==='pre'?'Warm-up':e.ph==='post'?'Cool-down':'Stretch';
 const stLeft=e=>e.tgt?tgtSets(e).length>e.sets.length:!e.sets.length;
-function nextStretch(s,e){if(!e||e.kind!=='stretch')return null;const b=stBlock(exOrder(s,exW(e)),e);if(stLeft(e)&&e.tgt)return e;return b.slice(b.indexOf(e)+1).find(stLeft)||null}
+function nextStretch(s,e){if(!flows(e))return null;const b=stBlock(exOrder(s,exW(e)),e);if(stLeft(e)&&e.tgt)return e;return b.slice(b.indexOf(e)+1).find(stLeft)||null}
 function natQueue(){const s=RUN&&sess(RUN.date);if(!s)return[];
  const W=curW(s),ord=exOrder(s,W);
  const cnt=new Map(ord.map(e=>[e,e.sets.length])),T=new Map(ord.map(e=>[e,e.tgt?tgtSets(e):[]])),left=e=>T.get(e).length>cnt.get(e),grp=e=>e.ss?ord.filter(z=>z.ss===e.ss):[e];
@@ -1217,7 +1222,7 @@ function natQueue(){const s=RUN&&sess(RUN.date);if(!s)return[];
  /* stretches: straight on to the next stretch in the block, numbered within the block */
  const bk=new Map();ord.forEach(e=>{const b=stBlock(ord,e);if(b.length)bk.set(e,b)});const seen=new Map();
  for(let i=0;i<q.length;i++){const e=ord.find(z=>z.id===q[i].ex),b=bk.get(e);if(!b)continue;const id=b[0].id,tot=b.reduce((a,z)=>a+(z.tgt?tgtSets(z).length:Math.max(1,z.sets.length)),0),done=b.reduce((a,z)=>a+z.sets.length,0);
-  seen.set(id,(seen.get(id)||0)+1);Object.assign(q[i],{st:1,bi:done+seen.get(id),bn:tot});const nx=q[i+1]&&ord.find(z=>z.id===q[i+1].ex);if(nx&&b.includes(nx)){q[i].am='work';q[i].rt=0;q[i].then=nx.name}}
+  seen.set(id,(seen.get(id)||0)+1);Object.assign(q[i],{st:1,bi:done+seen.get(id),bn:tot,blk:blkName(e)});const nx=q[i+1]&&ord.find(z=>z.id===q[i+1].ex);if(nx&&b.includes(nx)){q[i].am='work';q[i].rt=0;q[i].then=nx.name}}
  if(!q.length){const L=lastDone(s);if(L&&ord.includes(L)&&L.sets.length){const g=grp(L),rounds=Math.min(...g.map(z=>z.sets.length));q.push({ex:L.id,name:L.name,n:L.sets.length+1,txt:setPlain(L,L.sets[L.sets.length-1]).replace(/\s*×\s*/g,' × '),am:'rest',rt:restAt(g[0],rounds+1),rep:true})}}
  return q}
 /* A set logged from the notification: same as tapping ✓ on the planned set (or repeating the last one), at the time it was tapped. */
@@ -1274,6 +1279,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
   if(SH.kind==='menu'){const[s,e]=findEx(SH.exId);list=ssOf(s,e)}else{SH.t.name=$('#tname').value;const a=SH.t.ex,x=a[+t.dataset.i];list=x.ss?a.filter(q=>q.ss===x.ss):[x]}
   for(const z of list){if(t.dataset.rx!=null){if(v)z.rx=v;else delete z.rx}else{const k=+t.dataset.rg,a=[...(z.rts||[])];while(a.length<=k)a.push(a.length?a[a.length-1]:0);a[k]=v;if(a.some(Boolean))z.rts=a;else delete z.rts}}
   if(SH.kind==='menu'){save();render();if(RUN)natSync()}renderSheet();return}
+ if(t.dataset&&t.dataset.tph!=null&&SH&&SH.kind==='tpl'){const x=SH.t.ex[+t.dataset.tph];if(x){if(t.value)x.ph=t.value;else delete x.ph}return}
  if(t.dataset&&t.dataset.tp&&SH&&SH.kind==='tpl'){SH.t.name=$('#tname').value;renderSheet();return}
  if(t.id==='mph'&&SH&&SH.kind==='menu'){const[s,e]=findEx(SH.exId);if(t.value)e.ph=t.value;else delete e.ph;if(e.ss){delete e.ss;fixSS(s.ex);renderSheet()}save();render()}
  if(t.id==='mk'){t.dataset.k=t.value;A.mk(t)}

@@ -62,7 +62,7 @@ final class TimerLogic {
     static String[] view(JSONObject st, boolean over) {
         JSONObject nx = next(st);
         boolean stretch = nx != null && nx.optInt("st") == 1;
-        String what = nx == null ? "" : stretch ? "Stretch " + nx.optInt("bi") + "/" + nx.optInt("bn") + " · " + nx.optString("name")
+        String what = nx == null ? "" : stretch ? nx.optString("blk", "Stretch") + " " + nx.optInt("bi") + "/" + nx.optInt("bn") + " · " + nx.optString("name")
             : nx.optString("name") + " · set " + nx.optInt("n");
         String plan = nx == null ? "" : nx.optString("txt");
         if (rest(st)) {
@@ -80,8 +80,9 @@ final class TimerLogic {
     static String[][] actions(JSONObject st) {
         JSONObject nx = next(st);
         boolean hasNext = nx != null, stretch = hasNext && nx.optInt("st") == 1;
-        if (rest(st)) return hasNext ? new String[][]{{stretch ? "Start stretching" : "Start set", TOGGLE}, {"Log set", SET}} : new String[][]{{"Start exercise", TOGGLE}};
-        if (stretch) return new String[][]{{"Next stretch", SET}, {"Done all", ALL}};
+        String blk = stretch ? nx.optString("blk", "Stretch") : "";
+        if (rest(st)) return hasNext ? new String[][]{{stretch ? ("Stretch".equals(blk) ? "Start stretching" : "Start " + blk.toLowerCase()) : "Start set", TOGGLE}, {"Log set", SET}} : new String[][]{{"Start exercise", TOGGLE}};
+        if (stretch) return new String[][]{{"Stretch".equals(blk) ? "Next stretch" : "Next", SET}, {"Done all", ALL}};
         return hasNext ? new String[][]{{"Done set", SET}, {"Rest", TOGGLE}} : new String[][]{{"Rest", TOGGLE}};
     }
 
