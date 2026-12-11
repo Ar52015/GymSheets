@@ -26,7 +26,7 @@ import org.json.JSONObject;
  *  even with the screen off. The app's own data stays in the web page; this only mirrors the timer. */
 final class TimerKit {
     static final String ACT_TOGGLE = "com.ar52015.gymsheet.TOGGLE", ACT_SET = "com.ar52015.gymsheet.SET", ACT_ALL = "com.ar52015.gymsheet.ALL", ACT_ALARM = "com.ar52015.gymsheet.ALARM";
-    static final String CH_TIMER = "timer", CH_ALERT = "alerts";
+    static final String CH_TIMER = "workout", CH_ALERT = "alerts";
     static final int ID_TIMER = 1, ID_ALERT = 2;
     private static final int FLAG_IMMUTABLE = 0x04000000;
 
@@ -74,7 +74,7 @@ final class TimerKit {
             .setUsesChronometer(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setCategory("stopwatch") // Notification.CATEGORY_STOPWATCH, Android 9+
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setColor(0xFFE5302A)
             .setContentIntent(openApp(c));
@@ -86,7 +86,8 @@ final class TimerKit {
             b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat), a[0], tp).build());
         }
         b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat), "Open", openApp(c)).build());
-        try { nm.notify(ID_TIMER, b.build()); } catch (Exception ignored) { }
+        // Same notification as the lock-screen ("public") version, so a "hide sensitive content" lock screen still shows it.
+        try { b.setPublicVersion(b.build()); nm.notify(ID_TIMER, b.build()); } catch (Exception ignored) { }
 
         if (rest && target > 0 && !over && st.optBoolean("alert", true)) schedule(c, since + target * 1000L, since);
         else cancelAlarm(c);
@@ -209,11 +210,16 @@ final class TimerKit {
 
     /** Channels exist from Android 8; this app builds against an older SDK, so they're made by reflection. */
     private static void channels(Context c) {
-        if (Build.VERSION.SDK_INT < 26 || prefs(c).getBoolean("ch2", false)) return;
+        if (Build.VERSION.SDK_INT < 26 || prefs(c).getBoolean("ch3", false)) return;
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             Class<?> ch = Class.forName("android.app.NotificationChannel");
-            Object timer = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance(CH_TIMER, "Workout timer", 2); // IMPORTANCE_LOW
+            // Normal importance (3) but silent: a "low" (silent) channel gets folded into "1 notification" on
+            // Samsung lock screens (One UI 7+ filtering), which hides the text and the buttons.
+            Object timer = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance(CH_TIMER, "Workout timer", 3);
+            ch.getMethod("setSound", android.net.Uri.class, AudioAttributes.class).invoke(timer, null, null);
+            ch.getMethod("enableVibration", boolean.class).invoke(timer, false);
+            ch.getMethod("setLockscreenVisibility", int.class).invoke(timer, Notification.VISIBILITY_PUBLIC);
             ch.getMethod("setDescription", String.class).invoke(timer, "Shows the running workout timer");
             ch.getMethod("setShowBadge", boolean.class).invoke(timer, false);
             Object alert = ch.getConstructor(String.class, CharSequence.class, int.class).newInstance(CH_ALERT, "Rest alerts", 4); // IMPORTANCE_HIGH
@@ -223,7 +229,9 @@ final class TimerKit {
             Method create = NotificationManager.class.getMethod("createNotificationChannel", ch);
             create.invoke(nm, timer);
             create.invoke(nm, alert);
-            prefs(c).edit().putBoolean("ch2", true).apply();
+            ch.getMethod("setLockscreenVisibility", int.class).invoke(alert, Notification.VISIBILITY_PUBLIC);
+            try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, "timer"); } catch (Exception ignored) { } // old silent channel
+            prefs(c).edit().putBoolean("ch3", true).apply();
         } catch (Exception ignored) { }
     }
 
