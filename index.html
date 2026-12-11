@@ -279,6 +279,7 @@ h4{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--mut)}
 .pl li+li{border-top:1px solid var(--ln)}
 .pl li b{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:1px}
 /* Calmer surfaces: outlines only where they carry meaning */
+.townnew .row{display:flex;gap:8px;align-items:center}.townnew .sel{flex:1;margin:0}.townnew .btn{flex:none}
 .stall{margin:0 0 10px;min-height:40px;font-size:14px}
 .wocard.won{margin-top:6px}
 .wocard.won+.wocard.won{margin-top:0}
@@ -940,7 +941,12 @@ function tplRes(){const q=(SH.tq||'').trim();if(!q)return'';const inT=new Set(SH
  const sug=[...ALX,...EXN].map(x=>({x,sc:fzLib(q,x)})).filter(o=>o.sc>0&&!have.has(key(o.x.name))&&!inT.has(key(o.x.name))).sort((a,b)=>b.sc-a.sc).filter(o=>{const k=key(o.x.name);if(seen.has(k))return false;seen.add(k);return true}).slice(0,4).map(o=>o.x);
  const row=(n,k,id,sub)=>`<li class="lrow"><button class="li" data-a="tAdd" data-n="${esc(n)}" data-k="${k}"${id?` data-id="${esc(id)}"`:''}><span>${esc(n)}${sub?`<small class="alt">${esc(sub)}</small>`:''}</span><small>${esc(KINDS[k].t)}</small></button><button class="ib" data-a="guideT" data-n="${esc(n)}" data-k="${k}"${id?` data-id="${esc(id)}"`:''} aria-label="How to do ${esc(n)}">${ICON.info}</button></li>`;
  const h=mine.map(l=>row(l.name,l.kind,'','')).join('')+sug.map(x=>row(x.name,libKind(x),x.id,'from the exercise library')).join('');
- return h?`<ul class="list">${h}</ul>`:'<p class="mut" style="font-size:13px">No matches.</p>'}
+ /* matches that are already in this template (hidden above) */
+ const dup=[...SH.t.ex.map(x=>({name:x.name,sc:fz(q,x.name)}))].filter(o=>o.sc>0).sort((a,b)=>b.sc-a.sc)[0];
+ const exact=SH.t.ex.some(x=>key(x.name)===key(q))||lib.some(l=>key(l.name)===key(q))||[...ALX,...EXN].some(x=>key(x.name)===key(q));
+ const gk=/stretch|raise|circle|swing|rotation|mobility|pose|twist|cat.?cow|lunge.*reach|opener|world.s greatest|pigeon|cobra|butterfly|figure.?(4|four)|downward dog|thread the needle|frog|lizard|happy baby|90.?90|scorpion|inchworm|windmill|hip (cars|airplane)|foam roll/i.test(q)&&!/lateral|front raise|calf raise|dumbbell|cable|lying leg|hanging/i.test(q)?'stretch':/run|walk|treadmill|bike|cycl|row(ing|er)|elliptical|stair|rope|jog/i.test(q)?'cardio':/push.?up|pull.?up|chin.?up|dip|plank|crunch|sit.?up|squat$|burpee/i.test(q)?'bw':'db';
+ const own=exact?'':`<div class="townnew"><h4>Or add your own: ${esc(q)}</h4><div class="row"><select class="sel" id="tnk" aria-label="Type for ${esc(q)}">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${id===(SH.tnk||gk)?' selected':''}>${x.t}</option>`).join('')}</select><button class="btn" data-a="tAddNew" data-n="${esc(q)}">${ICON.plus} Add</button></div></div>`;
+ return (dup&&!mine.length&&!sug.length?`<p class="mut" style="font-size:13px;margin:4px 0 8px">${esc(dup.name)} is already in this template.</p>`:dup&&key(dup.name)===key(q)?`<p class="mut" style="font-size:13px;margin:4px 0 8px">${esc(dup.name)} is already in this template.</p>`:'')+(h?`<ul class="list">${h}</ul>`:dup?'':'<p class="mut" style="font-size:13px;margin:4px 0 8px">Nothing in the library matches.</p>')+own}
 function useTpl(t){
  const s=sess(V.date,1),cw=curW(s),have=new Set(s.ex.filter(e=>exW(e)===cw).map(e=>key(e.name))),ssm={};let n=0;
  for(const[xi,x]of t.ex.entries()){if(have.has(key(x.name)))continue;const ph=x.ph||(CS(x.kind)?(t.ex.slice(0,xi).some(y=>!CS(y.kind))?'post':'pre'):undefined);const hasPl=x.plan&&(+x.plan.n||+x.plan.r||+x.plan.min||+x.plan.hold);s.ex.push({id:uid(),name:x.name,kind:x.kind,side:!!x.side,pair:!!x.pair,note:x.note||'',sets:[],...(ph?{ph}:{}),...(hasPl?{plan:{...x.plan}}:{}),...(t.targets||hasPl?{tgt:1}:{}),...RK(x),...(x.ss?{ss:ssm[x.ss]||(ssm[x.ss]=uid())}:{}),...(cw>1?{w:cw}:{})});n++}
@@ -1096,6 +1102,7 @@ const A={
  editTpl:b=>{const t=D.tpl.find(x=>x.id===b.dataset.id);if(t)openSheet('tpl',{t:clone(t),fromSettings:!!(SH&&SH.kind==='settings')})},
  newTpl:()=>openSheet('tpl',{isNew:true,scratch:true,fromSettings:!!(SH&&SH.kind==='settings'),t:{name:'',targets:true,ex:[]},focus:'#tname'}),
  pickTpl:()=>openSheet('tplPick',{}),
+ tAddNew:b=>{const k=$('#tnk')?$('#tnk').value:'db';SH.tnk='';b.dataset.k=k;A.tAdd(b)},
  tAdd:b=>{SH.t.name=$('#tname').value;const n=b.dataset.n,l=library().find(x=>key(x.name)===key(n)),k=b.dataset.k;
   SH.t.ex.push(l?{name:l.name,kind:l.kind,side:!!l.side,pair:!!l.pair,note:l.note||'',...RK(l)}:{name:n,kind:k,side:k==='plates'&&/press|squat|sled/i.test(n),pair:k==='db'&&!/one[- ]arm|single|alternate|incline row|supported/i.test(n),note:''});
   if(b.dataset.id&&!D.guide[key(n)]){D.guide[key(n)]=b.dataset.id;GC.clear()}
