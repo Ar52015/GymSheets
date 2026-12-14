@@ -420,7 +420,7 @@ function sanitize(j){
  for(const s of j.sessions){if(!s||!isD(s.date)||!Array.isArray(s.ex))continue;const ex=[];
   for(const e of s.ex){if(!e||typeof e.name!=='string'||!e.name.trim())continue;const sets=[];
    for(const x of Array.isArray(e.sets)?e.sets:[]){const parts=(Array.isArray(x&&x.parts)?x.parts:[]).filter(p=>p&&typeof p==='object').map(p=>{const o={r:Math.max(1,parseInt(p.r)||1),w:cw(p.w)};const n=str(p.n,200).trim();if(n)o.n=n;return o});if(parts.length)sets.push({id:okId(x.id),parts,...(isFinite(+x.at)&&+x.at>0?{at:+x.at}:{}),...(isFinite(+x.rest)&&+x.rest>0?{rest:Math.round(+x.rest)}:{})})}
-   ex.push({id:okId(e.id),...cx(e),sets,...(e.tgt?{tgt:1}:{}),...(+e.w>1&&+e.w<10?{w:Math.round(+e.w)}:{})})}
+   ex.push({id:okId(e.id),...cx(e),sets,...(e.tgt?{tgt:1}:{}),...(+e.w>1&&+e.w<10?{w:Math.round(+e.w)}:{}),...(e.tn!=null&&isFinite(+e.tn)&&+e.tn>=0&&+e.tn<50?{tn:Math.round(+e.tn)}:{})})}
   const okW=w=>w&&isFinite(+w.start)&&isFinite(+w.end)&&+w.end>+w.start?{start:+w.start,end:+w.end,rest:Math.max(0,+w.rest||0)}:null;
   const wo=okW(s.wo),wos=(Array.isArray(s.wos)?s.wos:[]).slice(0,8).map(okW).filter(Boolean);
   if(ex.length)sessions.push({date:s.date,u:+s.u||0,ex,...(wo?{wo}:{}),...(wo&&wos.length?{wos}:{})})}
@@ -874,7 +874,7 @@ function setSheet(){
   <div class="sub">${e.kind==='stretch'?'reps / count':'reps'}</div>`}${L}
   <input class="inp" style="margin-top:8px" placeholder="Note (e.g. thumbs in)" value="${esc(p.n||'')}" data-f="n" data-i="${i}" aria-label="Note"></div>`}).join('');
  h+=`${CS(e.kind)?'':`<button class="btn blk" data-a="addPart" style="margin-bottom:10px">${ICON.plus} Add drop / split</button>`}
- <div class="row"><button class="btn pri" data-a="saveSet">Save set</button>${SH.setId?'<button class="btn danger" data-a="delSet">Delete</button>':''}</div>`;
+ <div class="row"><button class="btn pri" data-a="saveSet">Save set</button>${SH.setId?'<button class="btn danger" data-a="delSet">Delete</button>':e.tgt&&tgtSets(e).length>e.sets.length?'<button class="btn" data-a="skipSet">Skip set</button>':''}</div>`;
  return h;
 }
 function addSheet(){
@@ -1127,6 +1127,7 @@ const A={
  tDel:()=>{if(!SH.confirm){SH.t.name=$('#tname').value;SH.confirm=1;renderSheet();return}snap();D.tpl=D.tpl.filter(x=>x.id!==SH.t.id);D.tdel[SH.t.id]=Date.now();{let pc=false;const days={...D.plan.days};for(const[d,id]of Object.entries(days))if(id===SH.t.id){delete days[d];pc=true}if(pc){D.plan.days=days;D.plan.u=Date.now()}}save();if(SH.fromSettings){openSheet('settings',{})}else closeSheet();render();toast('Template deleted',1)},
  ghostOk:b=>{const[,e]=findEx(b.dataset.id);const x=tgtSets(e)[e.sets.length];if(!x)return;const nid=uid();const first=!sess(V.date).ex.some(z=>z.sets.length);const nx={id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w})),at:Date.now()};e.sets.push(nx);wkSaved(nx,first,e);save();render();checkPR(e,nid)},
  logAllSt:b=>{const at=Date.now();let n=0;for(const id of b.dataset.ids.split(',')){const[s,e]=findEx(id);if(!e)continue;const T=tgtSets(e);while(e.sets.length<T.length){const first=!s.ex.some(z=>z.sets.length),x={id:uid(),parts:clone(T[e.sets.length].parts).map(p=>({r:p.r,w:p.w})),at};e.sets.push(x);wkSaved(x,first,e,RUN?at:0);n++}}save();render();toast(`Logged ${n} set${n===1?'':'s'}`)},
+ skipSet:()=>{const[,e]=findEx(SH.exId);if(!e)return;snap();e.tn=Math.max(e.sets.length,tgtSets(e).length-1);save();closeSheet();render();toast('Skipped one planned set',1)},
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);fixSS(s.ex);save();closeSheet();render();toast('Exercise deleted',1)},
  undo:()=>{if(!undoSnap)return;if(ver!==undoVer){undoSnap=null;$('#toast').hidden=true;toast("Can't undo after other changes");return}D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
  copy:b=>copyText(sessText(sess(b.dataset.d))),
@@ -1171,13 +1172,14 @@ const A={
  driveOff:()=>{try{tok&&window.google?.accounts?.oauth2?.revoke(tok.t)}catch(e){}tok=null;localStorage.removeItem('gymsheet.tok');C.on=0;C.dirty=0;saveC();setSync();render();toast('Disconnected. Your Drive file is kept.')},
  restStop:()=>stopRest()
 };
-function tgtSets(e){const[,le]=lastTime(e.name,V.date),pl=e.plan;
+function tgtSets0(e){const[,le]=lastTime(e.name,V.date),pl=e.plan;
  if(pl&&(+pl.n||+pl.r||+pl.min||+pl.hold)){const n=e.kind==='cardio'?1:Math.max(1,+pl.n||(le?le.sets.length:1)),out=[];
   for(let i=0;i<n;i++){const base=le&&(le.sets[i]||le.sets[le.sets.length-1]),w=base?clone(base.parts[0].w):defW(e);
    if(e.kind==='cardio'){if(+pl.min)w.min=+pl.min;out.push({parts:[{r:1,w}]})}
    else{if(e.kind==='stretch'&&+pl.hold)w.hold=+pl.hold;out.push({parts:[{r:+pl.r||(e.kind==='stretch'&&+pl.hold?1:(base?base.parts[0].r:10)),w}]})}}
   return out}
  return le?le.sets:[]}
+const tgtSets=e=>{const a=tgtSets0(e);return e.tn!=null&&e.tn<a.length?a.slice(0,Math.max(e.sets.length,e.tn)):a};
 const defPh=(s,k)=>CS(k)?(s.ex.some(x=>!CS(x.kind))?'post':'pre'):undefined;
 function addEx(t){const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};Object.assign(e,RK(t));{const w=curW(s);if(w>1)e.w=w}
  if(!e.side&&['stack','kg','bw'].includes(e.kind)&&UNIRE.test(e.name))e.side=true;const ph=t.ph||defPh(s,t.kind);if(ph)e.ph=ph;s.ex.push(e);save();render();startSet(e)}
