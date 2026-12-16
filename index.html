@@ -567,7 +567,7 @@ function rollDate(){const t=today();if(V.autoDate!==t){if(V.date===V.autoDate){V
 setInterval(rollDate,60000);
 let undoSnap=null,undoVer=-1,ver=0,toastT=null;
 let restTimer=null,actx=null;
-const APP_VER='1.34';
+const APP_VER='1.35';
 const RUNK='gymsheet.run';let RUN=null;try{RUN=JSON.parse(localStorage.getItem(RUNK))}catch(e){}
 
 function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button data-a="undo">Undo</button>':'');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?6000:2500)}
@@ -881,7 +881,8 @@ function setSheet(){
 }
 function addSheet(){
  const q=SH.q||'';
- let h=`<div class="ph"><h3 class="disp">Add exercise</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
+ const sw=SH.swap&&findEx(SH.swap)[1];
+ let h=`<div class="ph"><h3 class="disp">${sw?`Swap ${esc(sw.name)}`:'Add exercise'}</h3><button class="ib" data-a="close" aria-label="Close">${ICON.x}</button></div>
  <div class="qrow" style="margin-bottom:8px"><input class="inp" id="q" placeholder="Search or type a new exercise" value="${esc(q)}" autocomplete="off" aria-label="Exercise name"><button class="ib" data-a="guideQ" aria-label="How to do this exercise" style="height:42px;width:42px">${ICON.info}</button></div><div id="addRes">${addRes()}</div>`;
  return h;
 }
@@ -902,8 +903,10 @@ function addRes(){
  const have=new Set(lib.map(l=>key(l.name)));
  const seen=new Set(),sug=qt.length>=2?[...ALX,...EXN].map(x=>({x,sc:fzLib(qt,x)})).filter(o=>o.sc>0&&!have.has(key(o.x.name))).sort((a,b)=>b.sc-a.sc).filter(o=>{const k=key(o.x.name);if(seen.has(k))return false;seen.add(k);return true}).slice(0,6).map(o=>o.x):[];
  let h='';
- if(!qt&&D.tpl.length)h+=`<h4>Load a template</h4>${tplChips(1)}`;
- if(m.length)h+=`<h4>${qt?'Your exercises':'Your exercises'}</h4><ul class="list">${m.map(l=>`<li class="lrow"><button class="li" data-a="pick" data-n="${esc(l.name)}"><span>${esc(l.name)}</span><small>${esc(short(l.last))}</small></button><button class="ib" data-a="guide" data-n="${esc(l.name)}" aria-label="How to do ${esc(l.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
+ const sw=SH.swap&&findEx(SH.swap)[1];
+ if(sw&&!qt){const al=swapAlts(sw);h+=al.length?`<h4>Alternatives for the same muscles</h4><ul class="list">${al.map(o=>o.lib?`<li class="lrow"><button class="li" data-a="pick" data-n="${esc(o.lib.name)}"><span>${esc(o.lib.name)}<small class="alt">${esc(o.why)}</small></span><small>${esc(KINDS[o.lib.kind]?KINDS[o.lib.kind].t:'')}</small></button><button class="ib" data-a="guide" data-n="${esc(o.lib.name)}" aria-label="How to do ${esc(o.lib.name)}">${ICON.info}</button></li>`:`<li class="lrow"><button class="li" data-a="pickLib" data-id="${esc(o.x.id)}" data-n="${esc(o.name)}" data-k="${o.k}"><span>${esc(o.name)}<small class="alt">${esc(o.why)}</small></span><small>${esc(KINDS[o.k].t)}</small></button><button class="ib" data-a="guideId" data-id="${esc(o.x.id)}" data-n="${esc(o.name)}" data-k="${o.k}" aria-label="How to do ${esc(o.name)}">${ICON.info}</button></li>`).join('')}</ul><p class="mut" style="font-size:12px;margin:-2px 0 10px">Or search for anything above.</p>`:'<p class="mut" style="font-size:13px;margin:4px 0 8px">Search for the exercise to swap in.</p>'}
+ if(!qt&&D.tpl.length&&!sw)h+=`<h4>Load a template</h4>${tplChips(1)}`;
+ if(m.length&&!(sw&&!qt))h+=`<h4>${qt?'Your exercises':'Your exercises'}</h4><ul class="list">${m.map(l=>`<li class="lrow"><button class="li" data-a="pick" data-n="${esc(l.name)}"><span>${esc(l.name)}</span><small>${esc(short(l.last))}</small></button><button class="ib" data-a="guide" data-n="${esc(l.name)}" aria-label="How to do ${esc(l.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
  else if(qt)h+=`<p class="mut" style="font-size:13px;margin:4px 0 8px">None of your exercises match "${esc(qt)}".</p>`;
  if(sug.length)h+=`<h4>From the exercise library</h4><ul class="list">${sug.map(x=>`<li class="lrow"><button class="li" data-a="pickLib" data-id="${esc(x.id)}" data-n="${esc(x.name)}" data-k="${libKind(x)}"><span>${esc(x.name)}${x.alias&&key(x.tn)!==key(x.name)?`<small class="alt">guide: ${esc(x.tn)}</small>`:''}</span><small>${esc(KINDS[libKind(x)].t)}</small></button><button class="ib" data-a="guideId" data-id="${esc(x.id)}" data-n="${esc(x.name)}" data-k="${libKind(x)}" aria-label="How to do ${esc(x.name)}">${ICON.info}</button></li>`).join('')}</ul>`;
  if(qt&&!exact){const nk=SH.nk||'db';h+=`<h4>Or make your own: ${esc(qt)}</h4><label class="lab" for="nk">Weight type</label><select class="sel" id="nk">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${nk===id?' selected':''}>${x.t}: ${x.e}</option>`).join('')}</select>
@@ -920,6 +923,7 @@ function menuSheet(){
  <h4>${e.ss?'Rest (whole superset, per round)':'Rest'}</h4>${(()=>{const g=ssOf(s,e),pn=Math.max(...g.map(planN));return restEd(g[0],pn?Math.max(0,pn-1):1,pn>0,0)+(pn?'':'<p class="mut" style="font-size:12px;margin:4px 0 0">Plan a set count in a template to also get a rest before the next exercise.</p>')})()}
  <h4>Superset</h4>${(()=>{const g=ssOf(s,e),nb=ssNeighbours(s,e);return`${e.ss?`<p class="mut" style="font-size:13px;margin:0 0 8px">With ${esc(g.filter(z=>z!==e).map(z=>z.name).join(', '))}. No rest between them, rest after each round.</p>`:`<p class="mut" style="font-size:13px;margin:0 0 8px">Alternate with the exercise above or below, with no rest in between.</p>`}<div class="sscol">${nb.map(([z,up])=>`<button class="btn" data-a="ssWith" data-id="${z.id}">${up?'↑':'↓'} Superset with ${esc(z.name)}${z.ss?' (join)':''}</button>`).join('')}${e.ss?'<button class="btn" data-a="ssOff">Remove from superset</button>':''}${!nb.length&&!e.ss?'<span class="mut" style="font-size:13px">Add or move another exercise next to this one first.</span>':''}</div>`})()}
  <h4>Weight type</h4><select class="sel" id="mk">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${e.kind===id?' selected':''}>${x.t}: ${x.e}</option>`).join('')}</select>
+ <button class="btn blk" data-a="swapOpen" style="margin-bottom:10px">${ICON.swap||'⇄'} Swap for another exercise</button>
  <div class="row" style="margin-bottom:10px"><button class="btn" data-a="mv" data-n="-1"${i===0?' disabled':''}>Move up</button><button class="btn" data-a="mv" data-n="1"${i===s.ex.length-1?' disabled':''}>Move down</button></div>
  <div class="row"><button class="btn pri" data-a="mSave">Save</button><button class="btn danger" data-a="mDel">${SH.confirm?'Tap again to delete':'Delete exercise'}</button></div>`;
 }
@@ -1131,6 +1135,7 @@ const A={
  ghostOk:b=>{const[,e]=findEx(b.dataset.id);const x=tgtSets(e)[e.sets.length];if(!x)return;const nid=uid();const first=!sess(V.date).ex.some(z=>z.sets.length);const nx={id:nid,parts:clone(x.parts).map(p=>({r:p.r,w:p.w})),at:Date.now()};e.sets.push(nx);wkSaved(nx,first,e);save();render();checkPR(e,nid)},
  logAllSt:b=>{const at=Date.now();let n=0;for(const id of b.dataset.ids.split(',')){const[s,e]=findEx(id);if(!e)continue;const T=tgtSets(e);while(e.sets.length<T.length){const first=!s.ex.some(z=>z.sets.length),x={id:uid(),parts:clone(T[e.sets.length].parts).map(p=>({r:p.r,w:p.w})),at};e.sets.push(x);wkSaved(x,first,e,RUN?at:0);n++}}save();render();toast(`Logged ${n} set${n===1?'':'s'}`)},
  skipSet:()=>{const[,e]=findEx(SH.exId);if(!e)return;snap();e.tn=Math.max(e.sets.length,tgtSets(e).length-1);save();closeSheet();render();toast('Skipped one planned set',1)},
+ swapOpen:()=>openSheet('add',{q:'',swap:SH.exId}),
  mDel:()=>{if(!SH.confirm){SH.confirm=1;renderSheet();return}snap();const[s,e]=findEx(SH.exId);s.ex.splice(s.ex.indexOf(e),1);fixSS(s.ex);save();closeSheet();render();toast('Exercise deleted',1)},
  undo:()=>{if(!undoSnap)return;if(ver!==undoVer){undoSnap=null;$('#toast').hidden=true;toast("Can't undo after other changes");return}D=norm(JSON.parse(undoSnap));undoSnap=null;save();render();$('#toast').hidden=true},
  copy:b=>copyText(sessText(sess(b.dataset.d))),
@@ -1184,8 +1189,29 @@ function tgtSets0(e){const[,le]=lastTime(e.name,V.date),pl=e.plan;
  return le?le.sets:[]}
 const tgtSets=e=>{const a=tgtSets0(e);return e.tn!=null&&e.tn<a.length?a.slice(0,Math.max(e.sets.length,e.tn)):a};
 const defPh=(s,k)=>CS(k)?(s.ex.some(x=>!CS(x.kind))?'post':'pre'):undefined;
-function addEx(t){const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};Object.assign(e,RK(t));{const w=curW(s);if(w>1)e.w=w}
+function addEx(t){const sw=SH&&(SH.swap||SH.prev&&SH.prev.swap);if(sw)return swapEx(sw,t);const s=sess(V.date,1);const e={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[]};Object.assign(e,RK(t));{const w=curW(s);if(w>1)e.w=w}
  if(!e.side&&['stack','kg','bw'].includes(e.kind)&&UNIRE.test(e.name))e.side=true;const ph=t.ph||defPh(s,t.kind);if(ph)e.ph=ph;s.ex.push(e);save();render();startSet(e)}
+/* Swap: replace an exercise for today only (the template stays as it is). The new one takes over the slot,
+   superset, section, rest times and the number of planned sets still to do; planned weights come from the
+   last time you did the new exercise. Sets already logged stay with the old exercise. */
+function swapEx(id,t){const[s,e]=findEx(id);if(!e)return;snap();
+ const ne={id:uid(),name:t.name,kind:t.kind,side:!!t.side,pair:!!t.pair,note:t.note||'',sets:[],...(e.ph?{ph:e.ph}:{}),...(e.w?{w:e.w}:{}),...(e.ss?{ss:e.ss}:{}),...RK(e)};
+ if(!ne.side&&['stack','kg','bw'].includes(ne.kind)&&UNIRE.test(ne.name))ne.side=true;
+ if(e.tgt){const left=Math.max(0,tgtSets(e).length-e.sets.length),pl=e.plan||{};ne.tgt=1;ne.plan={n:left||1,...(+pl.r&&ne.kind===e.kind?{r:+pl.r}:{}),...(+pl.hold&&ne.kind==='stretch'?{hold:+pl.hold}:{}),...(+pl.min&&ne.kind==='cardio'?{min:+pl.min}:{})}}
+ const i=s.ex.indexOf(e);
+ if(e.sets.length){e.tn=e.sets.length;delete e.ss;s.ex.splice(i+1,0,ne)}else s.ex[i]=ne;
+ fixSS(s.ex);save();closeSheet();render();if(RUN)natSync();toast(`Swapped ${e.name} for ${ne.name}`,1)}
+/* Alternatives: library exercises sharing the main muscles, favouring ones you've done and common gym names. */
+function swapAlts(e){const s=sess(V.date)||{ex:[]},today=new Set(s.ex.map(z=>key(z.name))),lib=library(),libK=new Map(lib.map(l=>[key(l.name),l]));
+ const srcOf=n=>{const a=ALX.find(x=>key(x.name)===key(n));return EXBY.get(a?a.id:guideId(n))||null};
+ const x0=srcOf(e.name);if(!x0||!x0.p||!x0.p.length)return[];const P0=new Set(x0.p),S0=new Set(x0.s||[]);
+ const nice=new Map();for(const a of ALX)if(!nice.has(a.id)&&!/^[A-Z0-9]{2,4}$/.test(a.name))nice.set(a.id,a);
+ const cg=c=>c==='cardio'||c==='stretching'?c:'lift',score=x=>{if(!x||x.id===x0.id||cg(x.cat)!==cg(x0.cat))return-1;const sp=(x.p||[]).filter(m=>P0.has(m)).length;if(!sp)return-1;return sp*3+(x.p[0]===x0.p[0]?3:0)+Math.min(1.5,(x.s||[]).filter(m=>S0.has(m)||P0.has(m)).length*.5)-Math.max(0,(x.s||[]).length-4)*.3+(COMMON.has(x.name)?2.5:0)+(nice.has(x.id)?3:0)-((x.p||[]).length-sp)*.8-(same(x)?6:0)+(x.eq===x0.eq?1.5:0)-(/\bbands?\b|chains?|kettlebell|medicine ball|exercise ball|stability ball|bosu|smr|partner|pull through/i.test(x.name)||['bands','other','medicine ball','exercise ball','foam roll'].includes(x.eq)?5:0)};
+ const T0=new Set(toks(x0.name).filter(w=>!VARW.has(w))),same=x=>{const t=toks(x.name).filter(w=>!VARW.has(w));return t.length&&[...T0].every(w=>t.includes(w))&&x.eq===x0.eq};
+ const out=[],seen=new Set();
+ for(const l of lib){if(today.has(key(l.name)))continue;const x=srcOf(l.name),sc=score(x);if(sc>0){out.push({lib:l,sc:sc+4,why:'you’ve done this'});seen.add(x.id)}}
+ for(const x of EXN){if(seen.has(x.id))continue;const sc=score(x);if(sc<=0)continue;const a=nice.get(x.id),name=a?a.name:x.name;if(today.has(key(name))||libK.has(key(name)))continue;out.push({x,name,k:a&&a.k||libKind(x),sc,why:MUS[x.p[0]]?`${MUS[x.p[0]]}${x.eq?' · '+x.eq:''}`:''})}
+ return out.sort((a,b)=>b.sc-a.sc).slice(0,8)}
 async function copyText(t){if(AND){AND.copy(t);toast('Copied as text');return}try{await navigator.clipboard.writeText(t);toast('Copied as text')}catch(err){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Could not copy')}a.remove()}}
 /* Rest timer: manual only, started from the header button; base time in Settings */
 const restBase=()=>Math.max(15,+C.restBase||90);
