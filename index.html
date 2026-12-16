@@ -567,6 +567,7 @@ function rollDate(){const t=today();if(V.autoDate!==t){if(V.date===V.autoDate){V
 setInterval(rollDate,60000);
 let undoSnap=null,undoVer=-1,ver=0,toastT=null;
 let restTimer=null,actx=null;
+const APP_VER='1.34';
 const RUNK='gymsheet.run';let RUN=null;try{RUN=JSON.parse(localStorage.getItem(RUNK))}catch(e){}
 
 function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>`+(undo?'<button data-a="undo">Undo</button>':'');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?6000:2500)}
@@ -1013,7 +1014,8 @@ function settingsSheet(){
  ${window.GymsheetAndroid&&C.restSnd!==false?`<button class="tg" data-a="setEar" aria-pressed="${C.restEar===true}"><span>Beep only through earphones<small class="tgs">With no earphones in, it just vibrates. Uses your media volume.</small></span><span></span></button>`:''}
  <button class="btn blk" data-a="testAlert" style="margin:4px 0 6px">Test the alert</button>`}
  <button class="tg" data-a="setOpt" data-k="prAlert" aria-pressed="${C.prAlert!==false}"><span>"New PR" pop-up when you beat a best</span><span></span></button></div>`}
- <p class="cred">The rest alert plays while GymSheets is open. If the screen is off, it plays as soon as you come back.</p>`;
+ <p class="cred">${window.GymsheetAndroid&&GymsheetAndroid.timer?'Rest alerts also work with the screen off, from the workout notification.':'The rest alert plays while GymSheets is open. If the screen is off, it plays as soon as you come back.'}</p>
+ <p class="cred">GymSheets ${APP_VER}</p>`;
 }
 const hhmm=t=>{const d=new Date(t);return`${pad(d.getHours())}:${pad(d.getMinutes())}`};
 function tParse(date,v){const m=String(v||'').match(/^(\d{1,2}):(\d{2})$/);if(!m)return null;const d=pd(date);d.setHours(+m[1],+m[2],0,0);return d.getTime()}
