@@ -279,6 +279,7 @@ h4{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--mut)}
 .pl li+li{border-top:1px solid var(--ln)}
 .pl li b{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:1px}
 /* Calmer surfaces: outlines only where they carry meaning */
+.sscol{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.sscol .btn{width:100%;justify-content:flex-start;text-align:left;white-space:normal;height:auto;min-height:44px;padding:8px 14px}
 .townnew .row{display:flex;gap:8px;align-items:center}.townnew .sel{flex:1;margin:0}.townnew .btn{flex:none}
 .stall{margin:0 0 10px;min-height:40px;font-size:14px}
 .wocard.won{margin-top:6px}
@@ -916,7 +917,7 @@ function menuSheet(){
  <h4>Note</h4><input class="inp" id="mnote" value="${esc(e.note)}" placeholder="e.g. close grip">
  <h4>Section</h4><select class="sel" id="mph">${[['pre','Warm-up'],['','Workout'],['post','Cool-down']].map(([v,l])=>`<option value="${v}"${(e.ph||'')===v?' selected':''}>${l}</option>`).join('')}</select>
  <h4>${e.ss?'Rest (whole superset, per round)':'Rest'}</h4>${(()=>{const g=ssOf(s,e),pn=Math.max(...g.map(planN));return restEd(g[0],pn?Math.max(0,pn-1):1,pn>0,0)+(pn?'':'<p class="mut" style="font-size:12px;margin:4px 0 0">Plan a set count in a template to also get a rest before the next exercise.</p>')})()}
- <h4>Superset</h4>${(()=>{const g=ssOf(s,e),n=s.ex[i+1],ok=n&&(n.ph||'')===(e.ph||'')&&!(e.ss&&n.ss===e.ss);return`${e.ss?`<p class="mut" style="font-size:13px;margin:0 0 8px">With ${esc(g.filter(z=>z!==e).map(z=>z.name).join(', '))}. No rest between them, rest after each round.</p>`:`<p class="mut" style="font-size:13px;margin:0 0 8px">Alternate with the next exercise, with no rest in between.</p>`}<div class="row" style="margin-bottom:10px">${ok?`<button class="btn" data-a="ssNext">Superset with ${esc(n.name)}</button>`:''}${e.ss?'<button class="btn" data-a="ssOff">Remove from superset</button>':''}${!ok&&!e.ss?'<span class="mut" style="font-size:13px">Add or move another exercise below this one first.</span>':''}</div>`})()}
+ <h4>Superset</h4>${(()=>{const g=ssOf(s,e),nb=ssNeighbours(s,e);return`${e.ss?`<p class="mut" style="font-size:13px;margin:0 0 8px">With ${esc(g.filter(z=>z!==e).map(z=>z.name).join(', '))}. No rest between them, rest after each round.</p>`:`<p class="mut" style="font-size:13px;margin:0 0 8px">Alternate with the exercise above or below, with no rest in between.</p>`}<div class="sscol">${nb.map(([z,up])=>`<button class="btn" data-a="ssWith" data-id="${z.id}">${up?'↑':'↓'} Superset with ${esc(z.name)}${z.ss?' (join)':''}</button>`).join('')}${e.ss?'<button class="btn" data-a="ssOff">Remove from superset</button>':''}${!nb.length&&!e.ss?'<span class="mut" style="font-size:13px">Add or move another exercise next to this one first.</span>':''}</div>`})()}
  <h4>Weight type</h4><select class="sel" id="mk">${Object.entries(KINDS).map(([id,x])=>`<option value="${id}"${e.kind===id?' selected':''}>${x.t}: ${x.e}</option>`).join('')}</select>
  <div class="row" style="margin-bottom:10px"><button class="btn" data-a="mv" data-n="-1"${i===0?' disabled':''}>Move up</button><button class="btn" data-a="mv" data-n="1"${i===s.ex.length-1?' disabled':''}>Move down</button></div>
  <div class="row"><button class="btn pri" data-a="mSave">Save</button><button class="btn danger" data-a="mDel">${SH.confirm?'Tap again to delete':'Delete exercise'}</button></div>`;
@@ -1075,7 +1076,7 @@ const A={
  mk:b=>{const[,e]=findEx(SH.exId);if(e.kind===b.dataset.k)return;if(e.sets.length&&!SH.kwarn){SH.kwarn=1;b.value=e.kind;toast('Changing weight type resets this exercise\'s weights. Pick it again to confirm.');return}
   e.kind=b.dataset.k;if(CS(e.kind)){if(!e.ph)e.ph='post'}else delete e.ph;for(const x of e.sets)for(const p of x.parts)p.w=defW(e);save();renderSheet();render()},
  mv:b=>{const[s,e]=findEx(SH.exId);const i=s.ex.indexOf(e),j=i+ +b.dataset.n;if(j<0||j>=s.ex.length)return;s.ex.splice(i,1);s.ex.splice(j,0,e);if(e.ss&&!(s.ex[j-1]&&s.ex[j-1].ss===e.ss)&&!(s.ex[j+1]&&s.ex[j+1].ss===e.ss))delete e.ss;fixSS(s.ex);save();renderSheet();render()},
- ssNext:()=>{const[s,e]=findEx(SH.exId);const i=s.ex.indexOf(e),n=s.ex[i+1];if(!n)return;const id=e.ss||n.ss||uid(),old=n.ss&&n.ss!==id?n.ss:null;e.ss=id;n.ss=id;if(old)for(const z of s.ex)if(z.ss===old)z.ss=id;const g=ssOf(s,e);g.forEach(z=>{delete z.rts;delete z.rx;Object.assign(z,RK(g[0]))});save();renderSheet();render();toast(`Superset: ${g.map(z=>z.name).join(' + ')}`)},
+ ssWith:b=>{const[s,e]=findEx(SH.exId),[,n]=findEx(b.dataset.id);if(!e||!n)return;const id=e.ss||n.ss||uid(),old=n.ss&&n.ss!==id?n.ss:null;e.ss=id;n.ss=id;if(old)for(const z of s.ex)if(z.ss===old)z.ss=id;const g=ssOf(s,e);g.forEach(z=>{delete z.rts;delete z.rx;Object.assign(z,RK(g[0]))});save();renderSheet();render();toast(`Superset: ${g.map(z=>z.name).join(' + ')}`)},
  ssOff:()=>{const[s,e]=findEx(SH.exId);const id=e.ss;delete e.ss;fixSS(s.ex);save();renderSheet();render()},
  bwOpen:()=>openSheet('bw',{fromSettings:!!(SH&&SH.kind==='settings')}),
  bwAdj:b=>{const i=$('#bwv');const v=parseFloat(i.value.replace(',','.'))||BW()||70;i.value=num(Math.round((v+ +b.dataset.n)*10)/10)},
@@ -1217,6 +1218,8 @@ const inBlk=(a,e)=>(a.ph||'')===(e.ph||'')&&(e.ph?true:a.kind==='stretch');
 function stBlock(ord,e){if(!flows(e))return[];let i=ord.indexOf(e),j=i;while(i>0&&inBlk(ord[i-1],e))i--;while(j<ord.length-1&&inBlk(ord[j+1],e))j++;return ord.slice(i,j+1)}
 const blkName=e=>e.ph==='pre'?'Warm-up':e.ph==='post'?'Cool-down':'Stretch';
 const stLeft=e=>e.tgt?tgtSets(e).length>e.sets.length:!e.sets.length;
+/* The exercises right above and below this one on screen (same workout and section) that it can be supersetted with. */
+function ssNeighbours(s,e){const o=exOrder(s,exW(e)),i=o.indexOf(e),out=[];for(const[j,up]of[[i-1,1],[i+1,0]]){const z=o[j];if(z&&(z.ph||'')===(e.ph||'')&&!(e.ss&&z.ss===e.ss))out.push([z,up])}return out}
 function nextStretch(s,e){if(!flows(e))return null;const b=stBlock(exOrder(s,exW(e)),e);if(stLeft(e)&&e.tgt)return e;return b.slice(b.indexOf(e)+1).find(stLeft)||null}
 function natQueue(){const s=RUN&&sess(RUN.date);if(!s)return[];
  const W=curW(s),ord=exOrder(s,W);
